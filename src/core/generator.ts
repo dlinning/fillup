@@ -114,9 +114,31 @@ function generateRegionGrid(size: number, rng: () => number): number[][] {
 	const maxAllowedSingletons = Math.max(1, Math.floor(size / 3));
 	let keptSingletons = singletonCoords.length;
 
+	// First pass: always merge orthogonally adjacent singletons into 2-cell containers
+	for (const [r, c] of singletonCoords) {
+		const oldId = grid[r]?.[c] ?? -1;
+		if ((counts.get(oldId) ?? 0) !== 1) continue;
+
+		for (const [dr, dc] of DIRS) {
+			const nr = r + dr;
+			const nc = c + dc;
+			if (nr < 0 || nr >= size || nc < 0 || nc >= size) continue;
+			const nid = grid[nr]?.[nc] ?? -1;
+			if (nid !== -1 && nid !== oldId && (counts.get(nid) ?? 0) === 1) {
+				setCell(r, c, nid);
+				counts.set(oldId, 0);
+				counts.set(nid, 2);
+				keptSingletons -= 2;
+				break;
+			}
+		}
+	}
+
+	// Second pass: absorb excess remaining singletons into neighboring regions
 	for (const [r, c] of singletonCoords) {
 		if (keptSingletons <= maxAllowedSingletons) break;
 		const oldId = grid[r]?.[c] ?? -1;
+		if ((counts.get(oldId) ?? 0) !== 1) continue;
 		const neighborIds: number[] = [];
 		for (const [dr, dc] of DIRS) {
 			const nr = r + dr;
