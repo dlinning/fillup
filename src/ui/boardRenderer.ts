@@ -17,10 +17,10 @@ export interface BoardCallbacks {
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CELL_SIZE = 100;
-const OUTER_INSET = 4;
-const CORNER_RADIUS = 16;
+const OUTER_INSET = 6;
+const CORNER_RADIUS = 20;
 const DOUBLE_TAP_MS = 200;
-const AUTO_MARK_BASE_DELAY_MS = 180;
+const AUTO_MARK_BASE_DELAY_MS = 150;
 const AUTO_MARK_STEP_MS = 30;
 
 interface DragState {
