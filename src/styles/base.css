@@ -92,6 +92,23 @@ button:disabled {
 	position: relative;
 }
 
+.menu-btn {
+	position: relative;
+}
+
+.menu-btn.has-daily-dot::after {
+	content: "";
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--mistake-color);
+	border: 1.5px solid var(--bg-surface);
+	pointer-events: none;
+}
+
 .menu-dropdown {
 	position: absolute;
 	top: calc(100% + 6px);
@@ -132,6 +149,16 @@ button:disabled {
 
 .menu-item:hover:not(:disabled) {
 	background: var(--bg-subtle);
+}
+
+.menu-item.has-daily-dot::after {
+	content: "";
+	margin-left: auto;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--mistake-color);
+	flex-shrink: 0;
 }
 
 .menu-divider {
@@ -229,21 +256,6 @@ button:disabled {
 .btn-primary:hover:not(:disabled) {
 	background: var(--accent-hover);
 	border-color: var(--accent-hover);
-}
-
-.daily-top-btn[hidden] {
-	display: none;
-}
-
-.daily-top-btn.is-active {
-	border-color: var(--accent);
-	background: var(--accent-soft);
-	color: var(--accent);
-}
-
-.daily-top-btn.is-done {
-	border-color: var(--complete-color);
-	color: var(--complete-color);
 }
 
 /* HUD bar */

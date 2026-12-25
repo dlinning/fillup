@@ -65,7 +65,6 @@ export class FillupApp {
 	private isTouchDevice = false;
 
 	// DOM refs
-	private topDailyBtn!: HTMLButtonElement;
 	private menuBtn!: HTMLButtonElement;
 	private menuEl!: HTMLElement;
 	private menuDailyBtn!: HTMLButtonElement;
@@ -136,12 +135,9 @@ export class FillupApp {
 							<span class="brand-name">FillUp</span>
 						</div>
 						<div class="top-actions">
-							<button type="button" class="chip-btn daily-top-btn" id="btn-daily-top" aria-label="Daily Puzzle">
-								${icons.calendar}<span>Daily Puzzle</span>
-							</button>
 							<button type="button" class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">${icons.settings}</button>
 							<div class="menu-wrap">
-								<button type="button" class="icon-btn" id="btn-menu" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu">${icons.menu}</button>
+								<button type="button" class="icon-btn menu-btn" id="btn-menu" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu">${icons.menu}</button>
 								<div class="menu-dropdown" id="app-menu" role="menu" hidden>
 									<button type="button" class="menu-item" role="menuitem" id="menu-daily">
 										${icons.calendar}<span>Daily Puzzle</span>
@@ -199,7 +195,6 @@ export class FillupApp {
 			</div>
 		`;
 
-		this.topDailyBtn = this.root.querySelector("#btn-daily-top")!;
 		this.menuBtn = this.root.querySelector("#btn-menu")!;
 		this.menuEl = this.root.querySelector("#app-menu")!;
 		this.menuDailyBtn = this.root.querySelector("#menu-daily")!;
@@ -212,11 +207,6 @@ export class FillupApp {
 		this.toastEl = this.root.querySelector("#toast")!;
 
 		this.setupInstallPrompt();
-
-		this.topDailyBtn.addEventListener("click", () => {
-			this.closeMenu();
-			this.openDaily();
-		});
 
 		this.menuBtn.addEventListener("click", (e) => {
 			e.stopPropagation();
@@ -778,17 +768,12 @@ export class FillupApp {
 		this.dailyInfo = getDailyPuzzleInfo();
 		const daily = loadDailyRecord(this.dailyInfo.dateKey);
 		const completed = daily?.status === "completed";
-		this.topDailyBtn.hidden = false;
-		this.topDailyBtn.classList.toggle("is-active", this.mode === "daily");
-		this.topDailyBtn.classList.toggle("is-done", completed);
+		this.menuBtn.classList.toggle("has-daily-dot", !completed);
+		this.menuDailyBtn.classList.toggle("has-daily-dot", !completed);
 		this.menuDailyBtn.disabled = false;
 		if (completed) {
-			this.topDailyBtn.innerHTML = `${icons.check}<span>Daily Result</span>`;
-			this.topDailyBtn.setAttribute("aria-label", "View Daily Result");
 			this.menuDailyBtn.innerHTML = `${icons.check}<span>Daily Result</span>`;
 		} else {
-			this.topDailyBtn.innerHTML = `${icons.calendar}<span>Daily Puzzle</span>`;
-			this.topDailyBtn.setAttribute("aria-label", "Daily Puzzle");
 			this.menuDailyBtn.innerHTML = `${icons.calendar}<span>Daily Puzzle</span>`;
 		}
 	}

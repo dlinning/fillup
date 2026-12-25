@@ -9,8 +9,8 @@
 	--palette-prussian: #1d3557;
 
 	/* Light theme tokens */
-	--bg-page: #f1faee;
-	--bg-surface: #ffffff;
+	--bg-page: #faf2ee;
+	--bg-surface: rgba(250, 250, 250, 1);
 	--bg-subtle: rgba(168, 218, 220, 0.28);
 	--border-color: rgba(69, 123, 157, 0.34);
 	--border-strong: #1d3557;
