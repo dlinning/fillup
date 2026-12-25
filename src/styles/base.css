@@ -352,7 +352,7 @@ button:disabled {
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	font-size: 1rem;
+	font-size: 0.9rem;
 	color: var(--text-secondary);
 	flex-wrap: wrap;
 }

@@ -174,7 +174,7 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 		</div>
 		<label class="toggle-row">
 			<div>
-				<strong>Auto-X Remaining</strong>
+				<strong>Auto-X Remaining Cells</strong>
 				<p>Mark remaining cells when a row or column hits its target number.</p>
 			</div>
 			<input type="checkbox" id="opt-automark" ${current.autoMarkCompleted ? "checked" : ""} />
