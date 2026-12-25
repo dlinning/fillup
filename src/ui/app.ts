@@ -9,7 +9,7 @@ import {
 } from "../core/game";
 import { generatePuzzle } from "../core/generator";
 import { generateRandomSeed, parseSeedInput } from "../core/prng";
-import type { GameSettings, GridSize, InputMode } from "../core/types";
+import type { GameSettings, GridSize } from "../core/types";
 import {
 	clearHistory,
 	getBestForSeed,
@@ -37,7 +37,6 @@ export class FillupApp {
 	private root: HTMLElement;
 	private settings: GameSettings;
 	private mode: PlayMode = "free";
-	private inputMode: InputMode = "fill";
 	private dailyInfo: DailyPuzzleInfo;
 	private session!: GameSession;
 	private renderer: BoardRenderer;
@@ -48,8 +47,6 @@ export class FillupApp {
 	private seedBtn!: HTMLButtonElement;
 	private movesEl!: HTMLElement;
 	private mistakesEl!: HTMLElement;
-	private modeFillBtn!: HTMLButtonElement;
-	private modeMarkBtn!: HTMLButtonElement;
 	private resetBtn!: HTMLButtonElement;
 	private modeTagEl!: HTMLElement;
 	private toastEl!: HTMLElement;
@@ -63,11 +60,9 @@ export class FillupApp {
 		const boardMount = this.root.querySelector<HTMLElement>("#board-mount")!;
 		this.renderer = new BoardRenderer(boardMount, {
 			onCellAction: (r, c, action) => this.handleAction(r, c, action),
-			getInputMode: () => this.inputMode,
-			getDoubleTapToFill: () => this.settings.doubleTapToFill,
+			getCellState: (r, c) => this.session.board[r]?.[c],
 		});
 
-		this.attachGlobalShortcuts();
 		this.bootstrapInitialPuzzle();
 	}
 
@@ -106,13 +101,12 @@ export class FillupApp {
 				<main class="board-area" id="board-mount"></main>
 
 				<footer class="control-bar">
-					<div class="mode-toggle" role="group" aria-label="Input mode">
-						<button type="button" class="mode-btn is-active" id="mode-fill" aria-pressed="true">
-							${icons.water}<span>Fill</span>
-						</button>
-						<button type="button" class="mode-btn" id="mode-mark" aria-pressed="false">
-							${icons.markX}<span>Mark X</span>
-						</button>
+					<div class="control-hint" aria-label="Controls">
+						<span><strong>Tap/Click</strong> X</span>
+						<span aria-hidden="true">·</span>
+						<span><strong>Double</strong> Fill</span>
+						<span aria-hidden="true">·</span>
+						<span><strong>Drag</strong> Mark X</span>
 					</div>
 					<div class="control-actions">
 						<button type="button" class="btn" id="btn-reset" title="Restart puzzle" aria-label="Restart puzzle">
@@ -132,8 +126,6 @@ export class FillupApp {
 		this.seedBtn = this.root.querySelector("#btn-seed")!;
 		this.movesEl = this.root.querySelector("#hud-moves")!;
 		this.mistakesEl = this.root.querySelector("#hud-mistakes")!;
-		this.modeFillBtn = this.root.querySelector("#mode-fill")!;
-		this.modeMarkBtn = this.root.querySelector("#mode-mark")!;
 		this.resetBtn = this.root.querySelector("#btn-reset")!;
 		this.modeTagEl = this.root.querySelector("#hud-mode")!;
 		this.toastEl = this.root.querySelector("#toast")!;
@@ -181,28 +173,7 @@ export class FillupApp {
 			});
 		});
 
-		this.modeFillBtn.addEventListener("click", () => this.setInputMode("fill"));
-		this.modeMarkBtn.addEventListener("click", () => this.setInputMode("mark"));
 		this.resetBtn.addEventListener("click", () => this.restartCurrent());
-	}
-
-	private attachGlobalShortcuts(): void {
-		window.addEventListener("keydown", (e) => {
-			const target = e.target as HTMLElement | null;
-			if (
-				target &&
-				(target.tagName === "INPUT" ||
-					target.tagName === "TEXTAREA" ||
-					target.closest("dialog[open]"))
-			) {
-				return;
-			}
-			if (e.key === "f" || e.key === "F") {
-				this.setInputMode("fill");
-			} else if (e.key === "x" || e.key === "X") {
-				this.setInputMode("mark");
-			}
-		});
 	}
 
 	private bootstrapInitialPuzzle(): void {
@@ -421,15 +392,6 @@ export class FillupApp {
 		} else {
 			saveActiveGame(serializeSession(this.session));
 		}
-	}
-
-	private setInputMode(mode: InputMode): void {
-		this.inputMode = mode;
-		const isFill = mode === "fill";
-		this.modeFillBtn.classList.toggle("is-active", isFill);
-		this.modeFillBtn.setAttribute("aria-pressed", String(isFill));
-		this.modeMarkBtn.classList.toggle("is-active", !isFill);
-		this.modeMarkBtn.setAttribute("aria-pressed", String(!isFill));
 	}
 
 	private renderAll(): void {

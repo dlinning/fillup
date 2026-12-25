@@ -95,6 +95,7 @@
 	position: relative;
 	width: 100%;
 	aspect-ratio: 1 / 1;
+	touch-action: none;
 }
 
 .cells-grid {
@@ -111,64 +112,17 @@
 	position: relative;
 	padding: 0;
 	border: none;
-	background: var(--container-cell-bg);
+	background: transparent;
 	overflow: hidden;
 	display: grid;
 	place-items: center;
-	touch-action: manipulation;
-}
-
-/* Slight edge inset matching the SVG outer wall inset (4/100 = 4%) */
-.cell.edge-t::before,
-.cell.edge-b::before {
-	pointer-events: none;
-}
-
-.cell.round-tl {
-	border-top-left-radius: var(--cell-outer-radius);
-}
-.cell.round-tr {
-	border-top-right-radius: var(--cell-outer-radius);
-}
-.cell.round-bl {
-	border-bottom-left-radius: var(--cell-outer-radius);
-}
-.cell.round-br {
-	border-bottom-right-radius: var(--cell-outer-radius);
+	touch-action: none;
 }
 
 .cell:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: -3px;
 	z-index: 3;
-}
-
-/* Water layer */
-.cell-water {
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(
-		180deg,
-		var(--water-fill) 0%,
-		var(--water-fill-deep) 100%
-	);
-	transform: translateY(102%);
-	transition: transform var(--dur-water) var(--ease-out);
-}
-
-.cell.is-water .cell-water {
-	transform: translateY(0%);
-}
-
-.cell.is-water-surface .cell-water::before {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	height: 4px;
-	background: var(--water-surface);
-	opacity: 0.9;
 }
 
 /* Mark X layer */
@@ -218,14 +172,39 @@
 	opacity: 1;
 }
 
-/* SVG container overlay */
+/* SVG container layers */
 .container-svg {
 	position: absolute;
 	inset: 0;
-	z-index: 2;
 	width: 100%;
 	height: 100%;
 	pointer-events: none;
+}
+
+.container-svg-backdrop {
+	z-index: 0;
+}
+
+.container-svg-walls {
+	z-index: 2;
+}
+
+.container-bg {
+	fill: var(--container-cell-bg);
+}
+
+.container-water-body {
+	transition: transform var(--dur-water) var(--ease-water);
+	will-change: transform;
+}
+
+.no-water-transition .container-water-body {
+	transition: none !important;
+}
+
+.container-water-surface {
+	fill: var(--water-surface);
+	opacity: 0.92;
 }
 
 .container-dividers line {
@@ -247,11 +226,11 @@
 @keyframes mistake-flash-fill {
 	0%,
 	100% {
-		background-color: var(--container-cell-bg);
+		background-color: transparent;
 	}
 	25%,
 	65% {
-		background-color: #fecaca;
+		background-color: rgba(239, 68, 68, 0.28);
 	}
 }
 

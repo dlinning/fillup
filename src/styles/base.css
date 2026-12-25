@@ -260,9 +260,23 @@ button:disabled {
 	border-radius: calc(var(--radius-md) - 1px);
 }
 
+.control-hint {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 0.8rem;
+	color: var(--text-secondary);
+	flex-wrap: wrap;
+}
+
+.control-hint strong {
+	color: var(--text-primary);
+}
+
 .control-actions {
 	display: flex;
 	gap: 6px;
+	flex-shrink: 0;
 }
 
 /* Modals */
@@ -429,7 +443,7 @@ button:disabled {
 	flex-shrink: 0;
 }
 
-.help-item strong {
+.help-item > div > strong {
 	display: block;
 	font-size: 0.88rem;
 	margin-bottom: 2px;

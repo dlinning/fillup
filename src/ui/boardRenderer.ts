@@ -1,23 +1,31 @@
-import { computeLineCounts, getCellsAtOrBelowRow } from "../core/rules";
-import type {
-	CellCoord,
-	CellState,
-	InputMode,
-	Puzzle,
-	RegionData,
-} from "../core/types";
+import type { CellCoord, CellState, Puzzle, RegionData } from "../core/types";
+import { computeLineCounts } from "../core/rules";
 import { icons } from "./icons";
 
 export interface BoardCallbacks {
 	onCellAction: (row: number, col: number, action: "fill" | "mark") => void;
-	getInputMode: () => InputMode;
-	getDoubleTapToFill: () => boolean;
+	getCellState: (row: number, col: number) => CellState | undefined;
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CELL_SIZE = 100;
 const OUTER_INSET = 4;
 const CORNER_RADIUS = 16;
+const DOUBLE_TAP_MS = 260;
+
+interface DragState {
+	pointerId: number;
+	startRow: number;
+	startCol: number;
+	dragged: boolean;
+	visited: Set<string>;
+}
+
+interface PendingTap {
+	row: number;
+	col: number;
+	timer: number;
+}
 
 interface Edge {
 	x1: number;
@@ -261,12 +269,22 @@ export class BoardRenderer {
 	private cellButtons: HTMLButtonElement[][] = [];
 	private rowClueUpdaters: Array<(count: number) => void> = [];
 	private colClueUpdaters: Array<(count: number) => void> = [];
-	private lastTap: { key: string; time: number } | null = null;
+	private waterBodies = new Map<number, { el: SVGGElement; bottomY: number }>();
+	private svgCounter = 0;
+	private dragState: DragState | null = null;
+	private pendingTap: PendingTap | null = null;
 	private activeFocus: CellCoord = { row: 0, col: 0 };
+	private boundPointerMove: (e: PointerEvent) => void;
+	private boundPointerUp: (e: PointerEvent) => void;
 
 	constructor(root: HTMLElement, callbacks: BoardCallbacks) {
 		this.root = root;
 		this.callbacks = callbacks;
+		this.boundPointerMove = (e) => this.handlePointerMove(e);
+		this.boundPointerUp = (e) => this.handlePointerUp(e);
+		window.addEventListener("pointermove", this.boundPointerMove);
+		window.addEventListener("pointerup", this.boundPointerUp);
+		window.addEventListener("pointercancel", this.boundPointerUp);
 	}
 
 	renderPuzzle(puzzle: Puzzle, board: CellState[][]): void {
@@ -319,10 +337,11 @@ export class BoardRenderer {
 			`${size} by ${size} Aquarium puzzle board`
 		);
 
-		// Layer 1: SVG rounded container fills + clipped water backdrop
-		const svgOverlay = this.buildContainerSvg(puzzle);
+		// Layer 0: SVG rounded container backgrounds + clipped full-width water bodies
+		// Layer 2: SVG internal dashed dividers + rounded container outer walls
+		const { backdropSvg, wallsSvg } = this.buildContainerSvgs(puzzle);
 
-		// Layer 2: Interactive CSS Grid cells
+		// Layer 1: Interactive CSS Grid cells (transparent, marks & hover preview)
 		const cellsGrid = document.createElement("div");
 		cellsGrid.className = "cells-grid";
 
@@ -337,42 +356,19 @@ export class BoardRenderer {
 				btn.setAttribute("role", "gridcell");
 				btn.tabIndex = r === 0 && c === 0 ? 0 : -1;
 
-				// Mark cell corner rounding so cell water fill clips cleanly to outer corners
-				const id = puzzle.regionGrid[r]?.[c];
-				const sameTop = r > 0 && puzzle.regionGrid[r - 1]?.[c] === id;
-				const sameBottom = r < size - 1 && puzzle.regionGrid[r + 1]?.[c] === id;
-				const sameLeft = c > 0 && puzzle.regionGrid[r]?.[c - 1] === id;
-				const sameRight = c < size - 1 && puzzle.regionGrid[r]?.[c + 1] === id;
-
-				if (!sameTop && !sameLeft) btn.classList.add("round-tl");
-				if (!sameTop && !sameRight) btn.classList.add("round-tr");
-				if (!sameBottom && !sameLeft) btn.classList.add("round-bl");
-				if (!sameBottom && !sameRight) btn.classList.add("round-br");
-				if (!sameTop) btn.classList.add("edge-t");
-				if (!sameBottom) btn.classList.add("edge-b");
-				if (!sameLeft) btn.classList.add("edge-l");
-				if (!sameRight) btn.classList.add("edge-r");
-
 				btn.innerHTML = `
-					<span class="cell-water" aria-hidden="true"></span>
 					<span class="cell-mark" aria-hidden="true">${icons.markX}</span>
 					<span class="cell-preview" aria-hidden="true"></span>
 				`;
 
-				btn.addEventListener("click", (e) => {
-					e.preventDefault();
-					this.handleCellTap(r, c);
-				});
-
 				btn.addEventListener("contextmenu", (e) => {
 					e.preventDefault();
-					const opposite =
-						this.callbacks.getInputMode() === "fill" ? "mark" : "fill";
-					this.callbacks.onCellAction(r, c, opposite);
+					this.cancelPendingTap();
+					this.callbacks.onCellAction(r, c, "fill");
 				});
 
 				btn.addEventListener("pointerenter", (e) => {
-					if (e.pointerType === "mouse") {
+					if (e.pointerType === "mouse" && !this.dragState) {
 						this.updateHoverPreview(r, c);
 					}
 				});
@@ -385,10 +381,12 @@ export class BoardRenderer {
 			this.cellButtons.push(rowBtns);
 		}
 
+		playfield.addEventListener("pointerdown", (e) => this.handlePointerDown(e));
 		playfield.addEventListener("pointerleave", () => this.clearHoverPreview());
 
+		playfield.appendChild(backdropSvg);
 		playfield.appendChild(cellsGrid);
-		playfield.appendChild(svgOverlay);
+		playfield.appendChild(wallsSvg);
 		gridShell.appendChild(playfield);
 		boardCard.appendChild(gridShell);
 
@@ -399,16 +397,54 @@ export class BoardRenderer {
 		boardCard.appendChild(sizeBadge);
 
 		this.root.replaceChildren(boardCard);
+		// Position initial water levels immediately without bounce animation
+		backdropSvg.classList.add("no-water-transition");
 		this.updateBoard(board);
+		backdropSvg.getBoundingClientRect();
+		backdropSvg.classList.remove("no-water-transition");
 	}
 
-	private buildContainerSvg(puzzle: Puzzle): SVGSVGElement {
+	private buildContainerSvgs(puzzle: Puzzle): {
+		backdropSvg: SVGSVGElement;
+		wallsSvg: SVGSVGElement;
+	} {
 		const size = puzzle.size;
 		const total = size * CELL_SIZE;
-		const svg = document.createElementNS(SVG_NS, "svg");
-		svg.setAttribute("class", "container-svg");
-		svg.setAttribute("viewBox", `0 0 ${total} ${total}`);
-		svg.setAttribute("aria-hidden", "true");
+		const prefix = `fillup-${++this.svgCounter}`;
+		this.waterBodies.clear();
+
+		const backdropSvg = document.createElementNS(SVG_NS, "svg");
+		backdropSvg.setAttribute("class", "container-svg container-svg-backdrop");
+		backdropSvg.setAttribute("viewBox", `0 0 ${total} ${total}`);
+		backdropSvg.setAttribute("aria-hidden", "true");
+
+		const defs = document.createElementNS(SVG_NS, "defs");
+		const gradId = `${prefix}-water-grad`;
+		const grad = document.createElementNS(SVG_NS, "linearGradient");
+		grad.setAttribute("id", gradId);
+		grad.setAttribute("x1", "0");
+		grad.setAttribute("y1", "0");
+		grad.setAttribute("x2", "0");
+		grad.setAttribute("y2", "1");
+		const stop1 = document.createElementNS(SVG_NS, "stop");
+		stop1.setAttribute("offset", "0%");
+		stop1.setAttribute("stop-color", "var(--water-fill)");
+		const stop2 = document.createElementNS(SVG_NS, "stop");
+		stop2.setAttribute("offset", "100%");
+		stop2.setAttribute("stop-color", "var(--water-fill-deep)");
+		grad.append(stop1, stop2);
+		defs.appendChild(grad);
+		backdropSvg.appendChild(defs);
+
+		const bgGroup = document.createElementNS(SVG_NS, "g");
+		bgGroup.setAttribute("class", "container-backgrounds");
+		const waterGroup = document.createElementNS(SVG_NS, "g");
+		waterGroup.setAttribute("class", "container-waters");
+
+		const wallsSvg = document.createElementNS(SVG_NS, "svg");
+		wallsSvg.setAttribute("class", "container-svg container-svg-walls");
+		wallsSvg.setAttribute("viewBox", `0 0 ${total} ${total}`);
+		wallsSvg.setAttribute("aria-hidden", "true");
 
 		// Internal dashed dividers between same-region orthogonal neighbors
 		const dividersGroup = document.createElementNS(SVG_NS, "g");
@@ -437,9 +473,8 @@ export class BoardRenderer {
 				}
 			}
 		}
-		svg.appendChild(dividersGroup);
 
-		// Rounded outer walls per container
+		// Rounded outer walls + exact matching clip paths & full-width water rects per container
 		const wallsGroup = document.createElementNS(SVG_NS, "g");
 		wallsGroup.setAttribute("class", "container-walls");
 
@@ -451,19 +486,103 @@ export class BoardRenderer {
 				.join(" ");
 			if (!d) continue;
 
-			const path = document.createElementNS(SVG_NS, "path");
-			path.setAttribute("d", d);
-			path.setAttribute("fill-rule", "evenodd");
-			wallsGroup.appendChild(path);
-		}
-		svg.appendChild(wallsGroup);
+			// Exact rounded clipPath for this container
+			const clipId = `${prefix}-clip-${region.id}`;
+			const clipPath = document.createElementNS(SVG_NS, "clipPath");
+			clipPath.setAttribute("id", clipId);
+			const clipShape = document.createElementNS(SVG_NS, "path");
+			clipShape.setAttribute("d", d);
+			clipShape.setAttribute("clip-rule", "evenodd");
+			clipPath.appendChild(clipShape);
+			defs.appendChild(clipPath);
 
-		return svg;
+			// Container background
+			const bgPath = document.createElementNS(SVG_NS, "path");
+			bgPath.setAttribute("d", d);
+			bgPath.setAttribute("fill-rule", "evenodd");
+			bgPath.setAttribute("class", "container-bg");
+			bgGroup.appendChild(bgPath);
+
+			// Bounding box for the single full-width rising water rectangle
+			let minRow = size;
+			let maxRow = 0;
+			let minCol = size;
+			let maxCol = 0;
+			for (const cell of region.cells) {
+				if (cell.row < minRow) minRow = cell.row;
+				if (cell.row > maxRow) maxRow = cell.row;
+				if (cell.col < minCol) minCol = cell.col;
+				if (cell.col > maxCol) maxCol = cell.col;
+			}
+			const x = minCol * CELL_SIZE;
+			const width = (maxCol - minCol + 1) * CELL_SIZE;
+			const bottomY = (maxRow + 1) * CELL_SIZE;
+			// Extra height below bottom edge ensures upward elastic overshoot never opens a gap
+			const height = (maxRow - minRow + 1) * CELL_SIZE + 80;
+
+			const clipWrapper = document.createElementNS(SVG_NS, "g");
+			clipWrapper.setAttribute("clip-path", `url(#${clipId})`);
+
+			const waterBody = document.createElementNS(SVG_NS, "g");
+			waterBody.setAttribute("class", "container-water-body");
+			waterBody.style.transform = `translateY(${bottomY + 10}px)`;
+
+			const waterRect = document.createElementNS(SVG_NS, "rect");
+			waterRect.setAttribute("x", String(x));
+			waterRect.setAttribute("y", "0");
+			waterRect.setAttribute("width", String(width));
+			waterRect.setAttribute("height", String(height));
+			waterRect.setAttribute("fill", `url(#${gradId})`);
+
+			const surfaceRect = document.createElementNS(SVG_NS, "rect");
+			surfaceRect.setAttribute("x", String(x));
+			surfaceRect.setAttribute("y", "0");
+			surfaceRect.setAttribute("width", String(width));
+			surfaceRect.setAttribute("height", "7");
+			surfaceRect.setAttribute("class", "container-water-surface");
+
+			waterBody.append(waterRect, surfaceRect);
+			clipWrapper.appendChild(waterBody);
+			waterGroup.appendChild(clipWrapper);
+			this.waterBodies.set(region.id, { el: waterBody, bottomY });
+
+			// Crisp outer wall stroke
+			const wallPath = document.createElementNS(SVG_NS, "path");
+			wallPath.setAttribute("d", d);
+			wallPath.setAttribute("fill-rule", "evenodd");
+			wallsGroup.appendChild(wallPath);
+		}
+
+		backdropSvg.append(bgGroup, waterGroup);
+		wallsSvg.append(dividersGroup, wallsGroup);
+
+		return { backdropSvg, wallsSvg };
 	}
 
 	updateBoard(board: CellState[][]): void {
 		if (!this.puzzle) return;
 		const size = this.puzzle.size;
+
+		// Update single full-width water body per container
+		for (const region of this.puzzle.regions) {
+			const entry = this.waterBodies.get(region.id);
+			if (!entry) continue;
+
+			let topWaterRow: number | null = null;
+			for (const r of region.rows) {
+				const rowCells = region.cellsByRow.get(r) ?? [];
+				if (rowCells.some((cell) => board[cell.row]?.[cell.col] === "water")) {
+					topWaterRow = r;
+					break;
+				}
+			}
+
+			if (topWaterRow === null) {
+				entry.el.style.transform = `translateY(${entry.bottomY + 10}px)`;
+			} else {
+				entry.el.style.transform = `translateY(${topWaterRow * CELL_SIZE}px)`;
+			}
+		}
 
 		for (let r = 0; r < size; r++) {
 			for (let c = 0; c < size; c++) {
@@ -473,10 +592,6 @@ export class BoardRenderer {
 
 				btn.classList.toggle("is-water", state === "water");
 				btn.classList.toggle("is-marked", state === "marked");
-
-				const waterTop =
-					state === "water" && (r === 0 || board[r - 1]?.[c] !== "water");
-				btn.classList.toggle("is-water-surface", waterTop);
 
 				const stateLabel =
 					state === "water"
@@ -515,27 +630,121 @@ export class BoardRenderer {
 		}
 	}
 
-	private handleCellTap(row: number, col: number): void {
-		this.setFocus(row, col, false);
-		const mode = this.callbacks.getInputMode();
-		const doubleTapEnabled = this.callbacks.getDoubleTapToFill();
+	private getCellFromPoint(clientX: number, clientY: number): CellCoord | null {
+		const el = document
+			.elementFromPoint(clientX, clientY)
+			?.closest<HTMLButtonElement>(".cell");
+		if (!el) return null;
+		const row = Number(el.dataset.row);
+		const col = Number(el.dataset.col);
+		if (!Number.isInteger(row) || !Number.isInteger(col)) return null;
+		return { row, col };
+	}
 
-		if (mode === "mark" && doubleTapEnabled) {
-			const key = `${row},${col}`;
-			const now = Date.now();
+	private markIfUnknown(row: number, col: number): void {
+		if (this.callbacks.getCellState(row, col) === "unknown") {
+			this.callbacks.onCellAction(row, col, "mark");
+		}
+	}
+
+	private cancelPendingTap(): void {
+		if (this.pendingTap !== null) {
+			window.clearTimeout(this.pendingTap.timer);
+			this.pendingTap = null;
+		}
+	}
+
+	private flushPendingTap(): void {
+		if (this.pendingTap !== null) {
+			const { row, col, timer } = this.pendingTap;
+			window.clearTimeout(timer);
+			this.pendingTap = null;
+			this.callbacks.onCellAction(row, col, "mark");
+		}
+	}
+
+	private handlePointerDown(e: PointerEvent): void {
+		if (!this.puzzle) return;
+		if (e.pointerType === "mouse" && e.button !== 0) return;
+
+		const cell = this.getCellFromPoint(e.clientX, e.clientY);
+		if (!cell) return;
+
+		e.preventDefault();
+		this.setFocus(cell.row, cell.col, false);
+		this.dragState = {
+			pointerId: e.pointerId,
+			startRow: cell.row,
+			startCol: cell.col,
+			dragged: false,
+			visited: new Set([`${cell.row},${cell.col}`]),
+		};
+	}
+
+	private handlePointerMove(e: PointerEvent): void {
+		if (!this.dragState || e.pointerId !== this.dragState.pointerId) return;
+
+		const cell = this.getCellFromPoint(e.clientX, e.clientY);
+		if (!cell) return;
+
+		const key = `${cell.row},${cell.col}`;
+		if (!this.dragState.dragged) {
+			const startKey = `${this.dragState.startRow},${this.dragState.startCol}`;
+			if (key === startKey) return;
+
+			this.dragState.dragged = true;
+			this.clearHoverPreview();
 			if (
-				this.lastTap &&
-				this.lastTap.key === key &&
-				now - this.lastTap.time < 320
+				this.pendingTap &&
+				(this.pendingTap.row !== this.dragState.startRow ||
+					this.pendingTap.col !== this.dragState.startCol)
 			) {
-				this.lastTap = null;
-				this.callbacks.onCellAction(row, col, "fill");
-				return;
+				this.flushPendingTap();
+			} else {
+				this.cancelPendingTap();
 			}
-			this.lastTap = { key, time: now };
+			this.markIfUnknown(this.dragState.startRow, this.dragState.startCol);
 		}
 
-		this.callbacks.onCellAction(row, col, mode);
+		if (!this.dragState.visited.has(key)) {
+			this.dragState.visited.add(key);
+			this.markIfUnknown(cell.row, cell.col);
+		}
+	}
+
+	private handlePointerUp(e: PointerEvent): void {
+		if (!this.dragState || e.pointerId !== this.dragState.pointerId) return;
+		const { startRow, startCol, dragged } = this.dragState;
+		this.dragState = null;
+
+		if (dragged) return;
+
+		const state = this.callbacks.getCellState(startRow, startCol);
+		if (state === "water" || state === undefined) return;
+
+		if (
+			this.pendingTap &&
+			this.pendingTap.row === startRow &&
+			this.pendingTap.col === startCol
+		) {
+			this.cancelPendingTap();
+			this.callbacks.onCellAction(startRow, startCol, "fill");
+			return;
+		}
+
+		this.flushPendingTap();
+		const timer = window.setTimeout(() => {
+			if (
+				this.pendingTap &&
+				this.pendingTap.row === startRow &&
+				this.pendingTap.col === startCol
+			) {
+				this.pendingTap = null;
+				this.callbacks.onCellAction(startRow, startCol, "mark");
+			}
+		}, DOUBLE_TAP_MS);
+
+		this.pendingTap = { row: startRow, col: startCol, timer };
 	}
 
 	private handleKeyDown(e: KeyboardEvent, row: number, col: number): void {
@@ -560,7 +769,17 @@ export class BoardRenderer {
 			case "Enter":
 			case " ":
 				e.preventDefault();
-				this.callbacks.onCellAction(row, col, this.callbacks.getInputMode());
+				this.callbacks.onCellAction(row, col, e.shiftKey ? "fill" : "mark");
+				return;
+			case "f":
+			case "F":
+				e.preventDefault();
+				this.callbacks.onCellAction(row, col, "fill");
+				return;
+			case "x":
+			case "X":
+				e.preventDefault();
+				this.callbacks.onCellAction(row, col, "mark");
 				return;
 			default:
 				return;
@@ -587,23 +806,7 @@ export class BoardRenderer {
 	private updateHoverPreview(row: number, col: number): void {
 		this.clearHoverPreview();
 		if (!this.puzzle) return;
-
-		const mode = this.callbacks.getInputMode();
-		if (mode === "mark") {
-			this.cellButtons[row]?.[col]?.classList.add("is-preview-mark");
-			return;
-		}
-
-		const id = this.puzzle.regionGrid[row]?.[col];
-		const region = this.puzzle.regions.find((r) => r.id === id);
-		if (!region) return;
-		const cells = getCellsAtOrBelowRow(region, row);
-		for (const cell of cells) {
-			const btn = this.cellButtons[cell.row]?.[cell.col];
-			if (btn && !btn.classList.contains("is-water")) {
-				btn.classList.add("is-preview-fill");
-			}
-		}
+		this.cellButtons[row]?.[col]?.classList.add("is-preview-mark");
 	}
 
 	private clearHoverPreview(): void {

@@ -87,21 +87,8 @@ export function openHowToPlayModal(): void {
 					</svg>
 				</div>
 				<div>
-					<strong>Fill &amp; Mark X</strong>
-					<p>Toggle between <em>Fill</em> and <em>Mark X</em> below the board, or right-click on desktop for the opposite action.</p>
-				</div>
-			</div>
-			<div class="help-item">
-				<div class="help-visual" aria-hidden="true">
-					<svg viewBox="0 0 64 64" width="44" height="44">
-						<rect x="10" y="14" width="44" height="40" rx="8" fill="#f8fafc" stroke="#1d4ed8" stroke-width="3"/>
-						<line x1="10" y1="26" x2="54" y2="26" stroke="#1d4ed8" stroke-width="2.5"/>
-						<text x="32" y="46" text-anchor="middle" font-size="16" font-weight="700" fill="#1d4ed8">7×7</text>
-					</svg>
-				</div>
-				<div>
-					<strong>Daily &amp; Free Play</strong>
-					<p>One size-7 <strong>Daily Puzzle</strong> per day (resets at 12:00:01 AM Central). Play unlimited seeded puzzles anytime without affecting your Daily Score. No lives limit — mistakes flash red and auto-revert.</p>
+					<strong>Mark X &amp; Fill</strong>
+					<p>Click or tap once to mark <strong>X</strong>, drag to mark multiple cells with <strong>X</strong>, and double-click or double-tap to pour water.</p>
 				</div>
 			</div>
 		</div>
@@ -316,13 +303,6 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 			</div>
 			<input type="checkbox" id="opt-automark" ${current.autoMarkCompleted ? "checked" : ""} />
 		</label>
-		<label class="toggle-row">
-			<div>
-				<strong>Double-tap to fill</strong>
-				<p>In Mark X mode, double-tap a cell to pour water.</p>
-			</div>
-			<input type="checkbox" id="opt-doubletap" ${current.doubleTapToFill ? "checked" : ""} />
-		</label>
 		<div class="modal-actions">
 			<button type="button" class="btn" id="btn-restart" ${opts.canRestart ? "" : "disabled"}>
 				${icons.reset}<span>Restart Puzzle</span>
@@ -353,13 +333,6 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 		.querySelector<HTMLInputElement>("#opt-automark")
 		?.addEventListener("change", (e) => {
 			current.autoMarkCompleted = (e.target as HTMLInputElement).checked;
-			opts.onChange({ ...current });
-		});
-
-	body
-		.querySelector<HTMLInputElement>("#opt-doubletap")
-		?.addEventListener("change", (e) => {
-			current.doubleTapToFill = (e.target as HTMLInputElement).checked;
 			opts.onChange({ ...current });
 		});
 
