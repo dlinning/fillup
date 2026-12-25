@@ -281,20 +281,50 @@ export class FillupApp {
 	}
 
 	private applyTheme(): void {
+		const lightColor = "#f1faee";
+		const darkColor = "#212121";
+
 		if (this.settings.theme) {
 			document.documentElement.dataset.theme = this.settings.theme;
 		} else {
 			delete document.documentElement.dataset.theme;
 		}
-		let themeColor = "#f1faee";
-		if (this.getResolvedTheme() === "dark") {
-			themeColor = "#212121";
-		}
-		const meta = document.querySelector<HTMLMetaElement>(
-			'meta[name="theme-color"]'
+
+		const metas = Array.from(
+			document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
 		);
-		if (meta) {
-			meta.content = themeColor;
+		if (metas.length === 0) {
+			return;
+		}
+
+		if (this.settings.theme) {
+			const themeColor =
+				this.settings.theme === "dark" ? darkColor : lightColor;
+			metas.forEach((meta, idx) => {
+				if (idx === 0) {
+					meta.removeAttribute("media");
+					meta.content = themeColor;
+				} else {
+					meta.remove();
+				}
+			});
+			return;
+		}
+
+		const [firstMeta, secondMeta] = metas;
+		if (firstMeta) {
+			firstMeta.setAttribute("media", "(prefers-color-scheme: light)");
+			firstMeta.content = lightColor;
+		}
+		if (secondMeta) {
+			secondMeta.setAttribute("media", "(prefers-color-scheme: dark)");
+			secondMeta.content = darkColor;
+		} else {
+			const darkMeta = document.createElement("meta");
+			darkMeta.name = "theme-color";
+			darkMeta.media = "(prefers-color-scheme: dark)";
+			darkMeta.content = darkColor;
+			document.head.appendChild(darkMeta);
 		}
 	}
 
