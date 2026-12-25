@@ -257,28 +257,42 @@ function createClueElement(
 
 	const r = 16;
 	const circumference = 2 * Math.PI * r;
+
+	let segmentsHtml = "";
+	if (target === 1) {
+		segmentsHtml = `<circle class="clue-ring-seg" cx="20" cy="20" r="${r}" />`;
+	} else if (target > 1) {
+		const step = circumference / target;
+		const gap = Math.min(step * 0.4, 7.5);
+		const segLen = Math.max(0.5, step - gap);
+		const restLen = circumference - segLen;
+		const parts: string[] = [];
+		for (let i = 0; i < target; i++) {
+			const offset = -(i * step + gap / 2);
+			parts.push(
+				`<circle class="clue-ring-seg" cx="20" cy="20" r="${r}" stroke-dasharray="${segLen.toFixed(2)} ${restLen.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" />`
+			);
+		}
+		segmentsHtml = parts.join("");
+	}
+
 	el.innerHTML = `
 		<svg class="clue-ring" viewBox="0 0 40 40" aria-hidden="true">
 			<circle class="clue-ring-bg" cx="20" cy="20" r="${r}" />
-			<circle class="clue-ring-progress" cx="20" cy="20" r="${r}"
-				stroke-dasharray="${circumference.toFixed(2)}"
-				stroke-dashoffset="${circumference.toFixed(2)}" />
+			${segmentsHtml}
 		</svg>
 		<span class="clue-num">${target}</span>
 	`;
 
-	const progressCircle = el.querySelector<SVGCircleElement>(
-		".clue-ring-progress"
-	)!;
+	const segments = Array.from(
+		el.querySelectorAll<SVGCircleElement>(".clue-ring-seg")
+	);
 
 	const update = (count: number): void => {
 		const done = count === target;
-		let ratio = 1;
-		if (target !== 0) {
-			ratio = Math.max(0, Math.min(1, count / Math.max(1, target)));
+		for (let i = 0; i < segments.length; i++) {
+			segments[i]?.classList.toggle("is-filled", i < count);
 		}
-		const offset = circumference * (1 - ratio);
-		progressCircle.style.strokeDashoffset = offset.toFixed(2);
 		el.classList.toggle("clue-complete", done);
 		let axisLabel = "Column";
 		if (orientation === "row") {

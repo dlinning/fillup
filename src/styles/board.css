@@ -60,19 +60,25 @@
 
 .clue-ring-bg {
 	fill: transparent;
-	stroke: var(--clue-ring-bg);
+	stroke: transparent;
 	stroke-width: 3.5;
 	transition:
 		fill var(--dur-fast),
 		stroke var(--dur-fast);
 }
 
-.clue-ring-progress {
+.clue-ring-seg {
 	fill: none;
-	stroke: var(--complete-color);
+	stroke: var(--clue-ring-bg);
 	stroke-width: 3.5;
 	stroke-linecap: round;
-	transition: stroke-dashoffset var(--dur-water) var(--ease-out);
+	transition:
+		stroke var(--dur-fast),
+		opacity var(--dur-fast);
+}
+
+.clue-ring-seg.is-filled {
+	stroke: var(--complete-color);
 }
 
 .clue-num {
@@ -84,6 +90,10 @@
 .clue.clue-complete .clue-ring-bg {
 	fill: var(--complete-bg);
 	stroke: var(--complete-bg);
+}
+
+.clue.clue-complete .clue-ring-seg {
+	opacity: 0;
 }
 
 .clue.clue-complete .clue-num {
