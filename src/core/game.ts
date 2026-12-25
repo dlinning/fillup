@@ -155,7 +155,11 @@ export function applyFill(
 		return { kind: "noop" };
 	}
 	const current = session.board[row]?.[col];
-	if (current === undefined || current === CELL_STATE_IDS.water) {
+	if (
+		current === undefined ||
+		current === CELL_STATE_IDS.water ||
+		current === CELL_STATE_IDS.marked
+	) {
 		return { kind: "noop" };
 	}
 
@@ -169,6 +173,13 @@ export function applyFill(
 		(cell) => session.board[cell.row]?.[cell.col] !== CELL_STATE_IDS.water
 	);
 	if (cellsToFill.length === 0) {
+		return { kind: "noop" };
+	}
+	if (
+		cellsToFill.some(
+			(cell) => session.board[cell.row]?.[cell.col] === CELL_STATE_IDS.marked
+		)
+	) {
 		return { kind: "noop" };
 	}
 
@@ -271,37 +282,6 @@ export function applyMark(
 		const key = `${row},${col}`;
 		session.mistakeMarkKeys = session.mistakeMarkKeys.filter((k) => k !== key);
 		return { kind: "marked", cell: { row, col }, value: false };
-	}
-
-	let isInvalid = false;
-	if (session.puzzle.isUnique) {
-		isInvalid = session.puzzle.solution[row]?.[col] === true;
-	} else {
-		const testBoard = cloneBoard(session.board);
-		const targetRow = testBoard[row];
-		if (targetRow) {
-			targetRow[col] = CELL_STATE_IDS.marked;
-		}
-		isInvalid = !hasConsistentSolution(
-			session.puzzle.regions,
-			session.puzzle.rowClues,
-			session.puzzle.colClues,
-			testBoard
-		);
-	}
-
-	if (isInvalid) {
-		session.moves += 1;
-		session.mistakes += 1;
-		const regionId = session.puzzle.regionGrid[row]?.[col];
-		if (regionId !== undefined) {
-			recordRegionMistake(session, regionId);
-		}
-		return {
-			kind: "mistake",
-			attempt: "mark",
-			cells: [{ row, col }],
-		};
 	}
 
 	const targetRow = session.board[row];

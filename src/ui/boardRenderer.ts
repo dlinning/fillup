@@ -20,12 +20,15 @@ const CELL_SIZE = 100;
 const OUTER_INSET = 4;
 const CORNER_RADIUS = 16;
 const DOUBLE_TAP_MS = 200;
+const AUTO_MARK_BASE_DELAY_MS = 180;
+const AUTO_MARK_STEP_MS = 30;
 
 interface DragState {
 	pointerId: number;
 	startRow: number;
 	startCol: number;
 	dragged: boolean;
+	mode: "mark" | "unmark";
 	visited: Set<string>;
 }
 
@@ -649,12 +652,32 @@ export class BoardRenderer {
 		return { backdropSvg, wallsSvg };
 	}
 
-	updateBoard(board: CellStateId[][], mistakeMarkKeys: string[] = []): void {
+	updateBoard(
+		board: CellStateId[][],
+		mistakeMarkKeys: string[] = [],
+		autoMarked: CellCoord[] = [],
+		origin?: CellCoord
+	): void {
 		if (!this.puzzle) {
 			return;
 		}
 		const size = this.puzzle.size;
 		const mistakeMarks = new Set(mistakeMarkKeys);
+		const autoMarkDelays = new Map<string, number>();
+		if (autoMarked.length > 0) {
+			const originRow = origin?.row ?? 0;
+			const originCol = origin?.col ?? 0;
+			for (const cell of autoMarked) {
+				const key = `${cell.row},${cell.col}`;
+				if (!autoMarkDelays.has(key)) {
+					const dist = Math.hypot(cell.row - originRow, cell.col - originCol);
+					autoMarkDelays.set(
+						key,
+						Math.round(AUTO_MARK_BASE_DELAY_MS + dist * AUTO_MARK_STEP_MS)
+					);
+				}
+			}
+		}
 
 		// Update single full-width water body per container
 		for (const region of this.puzzle.regions) {
@@ -691,11 +714,31 @@ export class BoardRenderer {
 					continue;
 				}
 
+				const key = `${r},${c}`;
+				const markEl = btn.querySelector<HTMLElement>(".cell-mark");
+				if (markEl) {
+					if (state === CELL_STATE_IDS.marked) {
+						const delay = autoMarkDelays.get(key);
+						if (delay !== undefined) {
+							markEl.style.transitionDelay = `${delay}ms`;
+							markEl.addEventListener(
+								"transitionend",
+								() => {
+									markEl.style.transitionDelay = "";
+								},
+								{ once: true }
+							);
+						}
+					} else {
+						markEl.style.transitionDelay = "";
+					}
+				}
+
 				btn.classList.toggle("is-water", state === CELL_STATE_IDS.water);
 				btn.classList.toggle("is-marked", state === CELL_STATE_IDS.marked);
 				btn.classList.toggle(
 					"is-mistake-mark",
-					state === CELL_STATE_IDS.marked && mistakeMarks.has(`${r},${c}`)
+					state === CELL_STATE_IDS.marked && mistakeMarks.has(key)
 				);
 
 				let stateLabel = "empty";
@@ -793,8 +836,15 @@ export class BoardRenderer {
 		return { row, col };
 	}
 
-	private markIfUnknown(row: number, col: number): void {
-		if (this.callbacks.getCellState(row, col) === CELL_STATE_IDS.unknown) {
+	private applyDragMark(
+		row: number,
+		col: number,
+		mode: "mark" | "unmark"
+	): void {
+		const state = this.callbacks.getCellState(row, col);
+		if (mode === "mark" && state === CELL_STATE_IDS.unknown) {
+			this.callbacks.onCellAction(row, col, "mark");
+		} else if (mode === "unmark" && state === CELL_STATE_IDS.marked) {
 			this.callbacks.onCellAction(row, col, "mark");
 		}
 	}
@@ -830,11 +880,14 @@ export class BoardRenderer {
 
 		e.preventDefault();
 		this.setFocus(cell.row, cell.col, false);
+		const startState = this.callbacks.getCellState(cell.row, cell.col);
+		const mode = startState === CELL_STATE_IDS.marked ? "unmark" : "mark";
 		this.dragState = {
 			pointerId: e.pointerId,
 			startRow: cell.row,
 			startCol: cell.col,
 			dragged: false,
+			mode,
 			visited: new Set([`${cell.row},${cell.col}`]),
 		};
 	}
@@ -867,12 +920,16 @@ export class BoardRenderer {
 			} else {
 				this.cancelPendingTap();
 			}
-			this.markIfUnknown(this.dragState.startRow, this.dragState.startCol);
+			this.applyDragMark(
+				this.dragState.startRow,
+				this.dragState.startCol,
+				this.dragState.mode
+			);
 		}
 
 		if (!this.dragState.visited.has(key)) {
 			this.dragState.visited.add(key);
-			this.markIfUnknown(cell.row, cell.col);
+			this.applyDragMark(cell.row, cell.col, this.dragState.mode);
 		}
 	}
 

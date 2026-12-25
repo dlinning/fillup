@@ -73,7 +73,7 @@ describe("game session", () => {
 		expect(session.solved).toBe(true);
 	});
 
-	it("marks invalid fill as a red X while reverting invalid mark, and increments both moves and mistakes", () => {
+	it("marks invalid fill as a red X and increments both moves and mistakes", () => {
 		const session = createGameSession(makeUniqueTestPuzzle());
 
 		const badFill = applyFill(session, 0, 0);
@@ -85,12 +85,38 @@ describe("game session", () => {
 		expect(session.mistakeMarkKeys).toEqual(["0,0"]);
 		expect(session.moves).toBe(1);
 		expect(session.mistakes).toBe(1);
+	});
 
-		const badMark = applyMark(session, 1, 0);
-		expect(badMark.kind).toBe("mistake");
+	it("allows marking an X anywhere without counting a mistake, and blocks fill until undone", () => {
+		const session = createGameSession(makeUniqueTestPuzzle());
+
+		// Mark a cell that should be water
+		const wrongMark = applyMark(session, 1, 0);
+		expect(wrongMark).toEqual({
+			kind: "marked",
+			cell: { row: 1, col: 0 },
+			value: true,
+		});
+		expect(session.board[1]![0]).toBe(CELL_STATE_IDS.marked);
+		expect(session.moves).toBe(1);
+		expect(session.mistakes).toBe(0);
+
+		// Cannot fill the marked cell or another cell in the same region while marked
+		expect(applyFill(session, 1, 0).kind).toBe("noop");
+		expect(applyFill(session, 1, 1).kind).toBe("noop");
+		expect(session.moves).toBe(1);
+
+		// Undo the X, then fill succeeds
+		const unmark = applyMark(session, 1, 0);
+		expect(unmark).toEqual({
+			kind: "marked",
+			cell: { row: 1, col: 0 },
+			value: false,
+		});
 		expect(session.board[1]![0]).toBe(CELL_STATE_IDS.unknown);
+		expect(applyFill(session, 1, 0).kind).toBe("filled");
+		expect(session.mistakes).toBe(0);
 		expect(session.moves).toBe(2);
-		expect(session.mistakes).toBe(2);
 	});
 
 	it("does not penalize unmarking an X", () => {
@@ -139,27 +165,25 @@ describe("game session", () => {
 		const puzzle = makeUniqueTestPuzzle();
 		const session = createGameSession(puzzle);
 
-		// 1 mistake in region 0
+		// 1 fill mistake in region 0
 		applyFill(session, 0, 0);
-		// 2 mistakes in region 1
-		applyMark(session, 1, 0);
-		applyMark(session, 1, 1);
-
-		expect(session.regionMistakes).toEqual({ 0: 1, 1: 2 });
+		expect(session.regionMistakes).toEqual({ 0: 1 });
 		expect(session.completedRegionOrder).toEqual([]);
 
 		// Solve region 0 first (cell 0,0 is already marked from the fill mistake)
 		applyMark(session, 0, 1);
 		expect(session.completedRegionOrder).toEqual([0]);
 
-		// Solve region 1 next
+		// Wrong X marks do not count as mistakes and do not prevent clean completion once undone
+		applyMark(session, 1, 0);
+		applyMark(session, 1, 0);
 		applyFill(session, 1, 0);
 		expect(session.solved).toBe(true);
 		expect(session.completedRegionOrder).toEqual([0, 1]);
 
 		const saved = serializeSession(session);
 		const restored = createGameSession(puzzle, saved);
-		expect(restored.regionMistakes).toEqual({ 0: 1, 1: 2 });
+		expect(restored.regionMistakes).toEqual({ 0: 1 });
 		expect(restored.completedRegionOrder).toEqual([0, 1]);
 
 		expect(
@@ -167,7 +191,7 @@ describe("game session", () => {
 				restored.completedRegionOrder,
 				restored.regionMistakes
 			)
-		).toBe("🟧🟥");
+		).toBe("🟧🟦");
 		expect(formatContainerCompletionStrip([0, 1, 2], { 1: 1, 2: 3 })).toBe(
 			"🟦🟧🟥"
 		);

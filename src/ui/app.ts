@@ -543,7 +543,14 @@ export class FillupApp {
 			return;
 		}
 
-		this.renderer.updateBoard(this.session.board, this.session.mistakeMarkKeys);
+		const autoMarked = result.kind === "filled" ? result.autoMarked : [];
+		const origin = result.kind === "filled" ? { row, col } : undefined;
+		this.renderer.updateBoard(
+			this.session.board,
+			this.session.mistakeMarkKeys,
+			autoMarked,
+			origin
+		);
 		this.updateHud();
 		this.persistCurrent();
 
