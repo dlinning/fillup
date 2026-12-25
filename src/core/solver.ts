@@ -1,9 +1,14 @@
 import { buildSolutionFromLevels } from "./rules";
-import type { CellState, DifficultyInfo, RegionData } from "./types";
+import {
+	CELL_STATE_IDS,
+	type CellStateId,
+	type DifficultyInfo,
+	type RegionData,
+} from "./types";
 
 export interface SolveOptions {
 	limit?: number;
-	initialBoard?: CellState[][];
+	initialBoard?: CellStateId[][];
 }
 
 export interface SolveResult {
@@ -132,7 +137,7 @@ function buildModel(
 
 function buildInitialDomains(
 	model: SolverModel,
-	board?: CellState[][]
+	board?: CellStateId[][]
 ): Int32Array | null {
 	const domains = new Int32Array(model.regions.length);
 
@@ -157,11 +162,11 @@ function buildInitialDomains(
 					const cells = region.cellsByRow.get(r) ?? [];
 					for (const cell of cells) {
 						const state = board[cell.row]?.[cell.col];
-						if (isFilled && state === "marked") {
+						if (isFilled && state === CELL_STATE_IDS.marked) {
 							valid = false;
 							break;
 						}
-						if (!isFilled && state === "water") {
+						if (!isFilled && state === CELL_STATE_IDS.water) {
 							valid = false;
 							break;
 						}
@@ -406,7 +411,7 @@ export function hasConsistentSolution(
 	regions: RegionData[],
 	rowClues: number[],
 	colClues: number[],
-	board: CellState[][]
+	board: CellStateId[][]
 ): boolean {
 	const result = solveAquarium(regions, rowClues, colClues, {
 		limit: 1,

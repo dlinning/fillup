@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildRegions, createEmptyBoard } from "./rules";
 import { hasConsistentSolution, solveAquarium } from "./solver";
+import { CELL_STATE_IDS } from "./types";
 
 describe("aquarium solver", () => {
 	it("finds the exact unique solution for the mockup.png 7x7 puzzle", () => {
@@ -46,20 +47,20 @@ describe("aquarium solver", () => {
 		expect(res.solutions).toHaveLength(2);
 
 		const boardA = createEmptyBoard(2);
-		boardA[0]![0] = "water";
+		boardA[0]![0] = CELL_STATE_IDS.water;
 		expect(hasConsistentSolution(regions, rowClues, colClues, boardA)).toBe(
 			true
 		);
 
 		const boardB = createEmptyBoard(2);
-		boardB[0]![1] = "water";
+		boardB[0]![1] = CELL_STATE_IDS.water;
 		expect(hasConsistentSolution(regions, rowClues, colClues, boardB)).toBe(
 			true
 		);
 
 		const inconsistent = createEmptyBoard(2);
-		inconsistent[0]![0] = "water";
-		inconsistent[0]![1] = "water";
+		inconsistent[0]![0] = CELL_STATE_IDS.water;
+		inconsistent[0]![1] = CELL_STATE_IDS.water;
 		expect(
 			hasConsistentSolution(regions, rowClues, colClues, inconsistent)
 		).toBe(false);

@@ -7,7 +7,7 @@ import {
 	serializeSession,
 } from "./game";
 import { buildRegions } from "./rules";
-import type { Puzzle } from "./types";
+import { CELL_STATE_IDS, type Puzzle } from "./types";
 
 function makeUniqueTestPuzzle(): Puzzle {
 	// 2x2: top row is region 0 (empty), bottom row is region 1 (full)
@@ -81,14 +81,14 @@ describe("game session", () => {
 		if (badFill.kind === "mistake") {
 			expect(badFill.markedCell).toEqual({ row: 0, col: 0 });
 		}
-		expect(session.board[0]![0]).toBe("marked");
+		expect(session.board[0]![0]).toBe(CELL_STATE_IDS.marked);
 		expect(session.mistakeMarkKeys).toEqual(["0,0"]);
 		expect(session.moves).toBe(1);
 		expect(session.mistakes).toBe(1);
 
 		const badMark = applyMark(session, 1, 0);
 		expect(badMark.kind).toBe("mistake");
-		expect(session.board[1]![0]).toBe("unknown");
+		expect(session.board[1]![0]).toBe(CELL_STATE_IDS.unknown);
 		expect(session.moves).toBe(2);
 		expect(session.mistakes).toBe(2);
 	});

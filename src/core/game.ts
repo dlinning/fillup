@@ -6,18 +6,19 @@ import {
 	isBoardSolved,
 } from "./rules";
 import { hasConsistentSolution } from "./solver";
-import type {
-	ActionResult,
-	CellCoord,
-	CellState,
-	Puzzle,
-	RegionData,
-	SavedActiveGame,
+import {
+	CELL_STATE_IDS,
+	type ActionResult,
+	type CellCoord,
+	type CellStateId,
+	type Puzzle,
+	type RegionData,
+	type SavedActiveGame,
 } from "./types";
 
 export interface GameSession {
 	puzzle: Puzzle;
-	board: CellState[][];
+	board: CellStateId[][];
 	moves: number;
 	mistakes: number;
 	regionMistakes: Record<number, number>;
@@ -54,7 +55,7 @@ function updateCompletedRegions(session: GameSession): void {
 			continue;
 		}
 		const allResolved = region.cells.every(
-			(cell) => session.board[cell.row]?.[cell.col] !== "unknown"
+			(cell) => session.board[cell.row]?.[cell.col] !== CELL_STATE_IDS.unknown
 		);
 		if (allResolved || session.solved) {
 			session.completedRegionOrder.push(region.id);
@@ -154,7 +155,7 @@ export function applyFill(
 		return { kind: "noop" };
 	}
 	const current = session.board[row]?.[col];
-	if (!current || current === "water") {
+	if (current === undefined || current === CELL_STATE_IDS.water) {
 		return { kind: "noop" };
 	}
 
@@ -165,7 +166,7 @@ export function applyFill(
 
 	const targetCells = getCellsAtOrBelowRow(region, row);
 	const cellsToFill = targetCells.filter(
-		(cell) => session.board[cell.row]?.[cell.col] !== "water"
+		(cell) => session.board[cell.row]?.[cell.col] !== CELL_STATE_IDS.water
 	);
 	if (cellsToFill.length === 0) {
 		return { kind: "noop" };
@@ -181,7 +182,7 @@ export function applyFill(
 		for (const cell of cellsToFill) {
 			const targetRow = testBoard[cell.row];
 			if (targetRow) {
-				targetRow[cell.col] = "water";
+				targetRow[cell.col] = CELL_STATE_IDS.water;
 			}
 		}
 		isInvalid = !hasConsistentSolution(
@@ -198,8 +199,8 @@ export function applyFill(
 		recordRegionMistake(session, region.id);
 		const targetRow = session.board[row];
 		let markedCell: CellCoord | undefined;
-		if (targetRow && targetRow[col] !== "water") {
-			targetRow[col] = "marked";
+		if (targetRow && targetRow[col] !== CELL_STATE_IDS.water) {
+			targetRow[col] = CELL_STATE_IDS.marked;
 			markedCell = { row, col };
 			const key = `${row},${col}`;
 			if (!session.mistakeMarkKeys.includes(key)) {
@@ -218,7 +219,7 @@ export function applyFill(
 	for (const cell of cellsToFill) {
 		const targetRow = session.board[cell.row];
 		if (targetRow) {
-			targetRow[cell.col] = "water";
+			targetRow[cell.col] = CELL_STATE_IDS.water;
 		}
 	}
 	session.moves += 1;
@@ -234,7 +235,7 @@ export function applyFill(
 	for (const cell of autoMarked) {
 		const targetRow = session.board[cell.row];
 		if (targetRow) {
-			targetRow[cell.col] = "marked";
+			targetRow[cell.col] = CELL_STATE_IDS.marked;
 		}
 	}
 
@@ -258,14 +259,14 @@ export function applyMark(
 		return { kind: "noop" };
 	}
 	const current = session.board[row]?.[col];
-	if (!current || current === "water") {
+	if (current === undefined || current === CELL_STATE_IDS.water) {
 		return { kind: "noop" };
 	}
 
-	if (current === "marked") {
+	if (current === CELL_STATE_IDS.marked) {
 		const targetRow = session.board[row];
 		if (targetRow) {
-			targetRow[col] = "unknown";
+			targetRow[col] = CELL_STATE_IDS.unknown;
 		}
 		const key = `${row},${col}`;
 		session.mistakeMarkKeys = session.mistakeMarkKeys.filter((k) => k !== key);
@@ -279,7 +280,7 @@ export function applyMark(
 		const testBoard = cloneBoard(session.board);
 		const targetRow = testBoard[row];
 		if (targetRow) {
-			targetRow[col] = "marked";
+			targetRow[col] = CELL_STATE_IDS.marked;
 		}
 		isInvalid = !hasConsistentSolution(
 			session.puzzle.regions,
@@ -305,7 +306,7 @@ export function applyMark(
 
 	const targetRow = session.board[row];
 	if (targetRow) {
-		targetRow[col] = "marked";
+		targetRow[col] = CELL_STATE_IDS.marked;
 	}
 	session.moves += 1;
 	updateCompletedRegions(session);

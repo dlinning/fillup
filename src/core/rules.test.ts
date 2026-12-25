@@ -8,6 +8,7 @@ import {
 	isRegionConnected,
 	isValidCompletedBoard,
 } from "./rules";
+import { CELL_STATE_IDS } from "./types";
 
 describe("aquarium rules", () => {
 	it("fills communicating vessels across arch/U-shaped containers", () => {
@@ -42,8 +43,8 @@ describe("aquarium rules", () => {
 
 	it("counts lines and detects auto-mark X cells including clue 0", () => {
 		const board = createEmptyBoard(3);
-		board[1]![0] = "water";
-		board[1]![1] = "water";
+		board[1]![0] = CELL_STATE_IDS.water;
+		board[1]![1] = CELL_STATE_IDS.water;
 
 		const counts = computeLineCounts(board, 3);
 		expect(counts.rows).toEqual([0, 2, 0]);
@@ -71,13 +72,13 @@ describe("aquarium rules", () => {
 		]);
 
 		const invalid = createEmptyBoard(2);
-		invalid[0]![0] = "water";
-		invalid[1]![0] = "water";
+		invalid[0]![0] = CELL_STATE_IDS.water;
+		invalid[1]![0] = CELL_STATE_IDS.water;
 		expect(isValidCompletedBoard(invalid, regions, [1, 1], [2, 0])).toBe(false);
 
 		const valid = createEmptyBoard(2);
-		valid[1]![0] = "water";
-		valid[1]![1] = "water";
+		valid[1]![0] = CELL_STATE_IDS.water;
+		valid[1]![1] = CELL_STATE_IDS.water;
 		expect(isValidCompletedBoard(valid, regions, [0, 2], [1, 1])).toBe(true);
 	});
 });

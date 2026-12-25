@@ -1,10 +1,16 @@
 import { computeLineCounts } from "../core/rules";
-import type { CellCoord, CellState, Puzzle, RegionData } from "../core/types";
+import {
+	CELL_STATE_IDS,
+	type CellCoord,
+	type CellStateId,
+	type Puzzle,
+	type RegionData,
+} from "../core/types";
 import { icons } from "./icons";
 
 export interface BoardCallbacks {
 	onCellAction: (row: number, col: number, action: "fill" | "mark") => void;
-	getCellState: (row: number, col: number) => CellState | undefined;
+	getCellState: (row: number, col: number) => CellStateId | undefined;
 	onNewPuzzle: () => void;
 	onShareResult: () => void;
 }
@@ -318,7 +324,7 @@ export class BoardRenderer {
 
 	renderPuzzle(
 		puzzle: Puzzle,
-		board: CellState[][],
+		board: CellStateId[][],
 		mistakeMarkKeys: string[] = []
 	): void {
 		this.puzzle = puzzle;
@@ -629,7 +635,7 @@ export class BoardRenderer {
 		return { backdropSvg, wallsSvg };
 	}
 
-	updateBoard(board: CellState[][], mistakeMarkKeys: string[] = []): void {
+	updateBoard(board: CellStateId[][], mistakeMarkKeys: string[] = []): void {
 		if (!this.puzzle) {
 			return;
 		}
@@ -646,7 +652,11 @@ export class BoardRenderer {
 			let topWaterRow: number | null = null;
 			for (const r of region.rows) {
 				const rowCells = region.cellsByRow.get(r) ?? [];
-				if (rowCells.some((cell) => board[cell.row]?.[cell.col] === "water")) {
+				if (
+					rowCells.some(
+						(cell) => board[cell.row]?.[cell.col] === CELL_STATE_IDS.water
+					)
+				) {
 					topWaterRow = r;
 					break;
 				}
@@ -662,22 +672,22 @@ export class BoardRenderer {
 		for (let r = 0; r < size; r++) {
 			for (let c = 0; c < size; c++) {
 				const btn = this.cellButtons[r]?.[c];
-				const state = board[r]?.[c] ?? "unknown";
+				const state = board[r]?.[c] ?? CELL_STATE_IDS.unknown;
 				if (!btn) {
 					continue;
 				}
 
-				btn.classList.toggle("is-water", state === "water");
-				btn.classList.toggle("is-marked", state === "marked");
+				btn.classList.toggle("is-water", state === CELL_STATE_IDS.water);
+				btn.classList.toggle("is-marked", state === CELL_STATE_IDS.marked);
 				btn.classList.toggle(
 					"is-mistake-mark",
-					state === "marked" && mistakeMarks.has(`${r},${c}`)
+					state === CELL_STATE_IDS.marked && mistakeMarks.has(`${r},${c}`)
 				);
 
 				let stateLabel = "empty";
-				if (state === "water") {
+				if (state === CELL_STATE_IDS.water) {
 					stateLabel = "filled with water";
-				} else if (state === "marked") {
+				} else if (state === CELL_STATE_IDS.marked) {
 					stateLabel = "marked empty";
 				}
 				btn.setAttribute(
@@ -770,7 +780,7 @@ export class BoardRenderer {
 	}
 
 	private markIfUnknown(row: number, col: number): void {
-		if (this.callbacks.getCellState(row, col) === "unknown") {
+		if (this.callbacks.getCellState(row, col) === CELL_STATE_IDS.unknown) {
 			this.callbacks.onCellAction(row, col, "mark");
 		}
 	}
@@ -864,7 +874,7 @@ export class BoardRenderer {
 		}
 
 		const state = this.callbacks.getCellState(startRow, startCol);
-		if (state === "water" || state === undefined) {
+		if (state === CELL_STATE_IDS.water || state === undefined) {
 			return;
 		}
 

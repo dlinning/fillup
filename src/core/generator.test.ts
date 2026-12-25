@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generatePuzzle } from "./generator";
 import { isRegionConnected, isValidCompletedBoard } from "./rules";
-import { GRID_SIZES } from "./types";
+import { CELL_STATE_IDS, GRID_SIZES } from "./types";
 
 describe("puzzle generator", () => {
 	it("generates identical puzzles deterministically for the same seed", () => {
@@ -41,7 +41,7 @@ describe("puzzle generator", () => {
 				expect(rowSum).toBe(colSum);
 
 				const solBoard = puzzle.solution.map((row) =>
-					row.map((v) => (v ? "water" : "unknown"))
+					row.map((v) => (v ? CELL_STATE_IDS.water : CELL_STATE_IDS.unknown))
 				);
 				expect(
 					isValidCompletedBoard(

@@ -37,7 +37,13 @@ export interface Puzzle {
 	difficulty: DifficultyInfo;
 }
 
-export type CellState = "unknown" | "water" | "marked";
+export const CELL_STATE_IDS = {
+	unknown: 0,
+	water: 1,
+	marked: 2,
+} as const;
+
+export type CellStateId = (typeof CELL_STATE_IDS)[keyof typeof CELL_STATE_IDS];
 export type InputMode = "fill" | "mark";
 
 export type ActionResult =
@@ -68,7 +74,7 @@ export interface CompletionRecord {
 
 export interface SavedActiveGame {
 	seed: string;
-	board: CellState[][];
+	board: CellStateId[][];
 	moves: number;
 	mistakes: number;
 	regionMistakes?: Record<number, number>;
@@ -82,7 +88,7 @@ export interface DailyRecord {
 	startIso: string;
 	seed: string;
 	status: "in_progress" | "completed";
-	board: CellState[][];
+	board: CellStateId[][];
 	moves: number;
 	mistakes: number;
 	regionMistakes?: Record<number, number>;

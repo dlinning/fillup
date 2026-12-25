@@ -1,12 +1,18 @@
-import type { CellCoord, CellState, Puzzle, RegionData } from "./types";
+import {
+	CELL_STATE_IDS,
+	type CellCoord,
+	type CellStateId,
+	type Puzzle,
+	type RegionData,
+} from "./types";
 
-export function createEmptyBoard(size: number): CellState[][] {
+export function createEmptyBoard(size: number): CellStateId[][] {
 	return Array.from({ length: size }, () =>
-		Array.from({ length: size }, (): CellState => "unknown")
+		Array.from({ length: size }, (): CellStateId => CELL_STATE_IDS.unknown)
 	);
 }
 
-export function cloneBoard(board: CellState[][]): CellState[][] {
+export function cloneBoard(board: CellStateId[][]): CellStateId[][] {
 	return board.map((row) => row.slice());
 }
 
@@ -110,7 +116,7 @@ export function getCellsAtOrBelowRow(
 }
 
 export function computeLineCounts(
-	board: CellState[][],
+	board: CellStateId[][],
 	size: number
 ): { rows: number[]; cols: number[] } {
 	const rows = new Array<number>(size).fill(0);
@@ -122,7 +128,7 @@ export function computeLineCounts(
 			continue;
 		}
 		for (let c = 0; c < size; c++) {
-			if (row[c] === "water") {
+			if (row[c] === CELL_STATE_IDS.water) {
 				rows[r] = (rows[r] ?? 0) + 1;
 				cols[c] = (cols[c] ?? 0) + 1;
 			}
@@ -133,7 +139,7 @@ export function computeLineCounts(
 }
 
 export function getAutoMarkCells(
-	board: CellState[][],
+	board: CellStateId[][],
 	rowClues: number[],
 	colClues: number[]
 ): CellCoord[] {
@@ -147,7 +153,7 @@ export function getAutoMarkCells(
 			continue;
 		}
 		for (let c = 0; c < size; c++) {
-			if (board[r]?.[c] === "unknown") {
+			if (board[r]?.[c] === CELL_STATE_IDS.unknown) {
 				const key = `${r},${c}`;
 				if (!seen.has(key)) {
 					seen.add(key);
@@ -162,7 +168,7 @@ export function getAutoMarkCells(
 			continue;
 		}
 		for (let r = 0; r < size; r++) {
-			if (board[r]?.[c] === "unknown") {
+			if (board[r]?.[c] === CELL_STATE_IDS.unknown) {
 				const key = `${r},${c}`;
 				if (!seen.has(key)) {
 					seen.add(key);
@@ -176,7 +182,7 @@ export function getAutoMarkCells(
 }
 
 export function isValidCompletedBoard(
-	board: CellState[][],
+	board: CellStateId[][],
 	regions: RegionData[],
 	rowClues: number[],
 	colClues: number[]
@@ -202,7 +208,7 @@ export function isValidCompletedBoard(
 			const rowCells = region.cellsByRow.get(r) ?? [];
 			let waterInRow = 0;
 			for (const cell of rowCells) {
-				if (board[cell.row]?.[cell.col] === "water") {
+				if (board[cell.row]?.[cell.col] === CELL_STATE_IDS.water) {
 					waterInRow++;
 				}
 			}
@@ -220,12 +226,12 @@ export function isValidCompletedBoard(
 	return true;
 }
 
-export function isBoardSolved(board: CellState[][], puzzle: Puzzle): boolean {
+export function isBoardSolved(board: CellStateId[][], puzzle: Puzzle): boolean {
 	if (puzzle.isUnique) {
 		for (let r = 0; r < puzzle.size; r++) {
 			for (let c = 0; c < puzzle.size; c++) {
 				const shouldBeWater = puzzle.solution[r]?.[c] === true;
-				const isWater = board[r]?.[c] === "water";
+				const isWater = board[r]?.[c] === CELL_STATE_IDS.water;
 				if (shouldBeWater !== isWater) {
 					return false;
 				}
