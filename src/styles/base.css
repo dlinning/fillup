@@ -96,7 +96,9 @@ button:disabled {
 	position: absolute;
 	top: calc(100% + 6px);
 	right: 0;
+	width: max-content;
 	min-width: 192px;
+	max-width: calc(100vw - 24px);
 	padding: 6px;
 	background: var(--bg-surface);
 	border: 1px solid var(--border-color);
@@ -138,6 +140,18 @@ button:disabled {
 	margin: 4px 0;
 	border: none;
 	background: var(--border-color);
+}
+
+.menu-divider[hidden],
+.menu-install[hidden] {
+	display: none;
+}
+
+.menu-install {
+	display: block;
+	max-width: 100%;
+	box-sizing: border-box;
+	margin: 0;
 }
 
 .icon-btn,

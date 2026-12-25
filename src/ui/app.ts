@@ -36,6 +36,11 @@ import {
 
 type PlayMode = "free" | "daily";
 
+interface BeforeInstallPromptEvent extends Event {
+	prompt: () => Promise<void>;
+	userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
 export class FillupApp {
 	private root: HTMLElement;
 	private settings: GameSettings;
@@ -44,12 +49,16 @@ export class FillupApp {
 	private session!: GameSession;
 	private renderer: BoardRenderer;
 	private toastTimer: number | null = null;
+	private deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+	private isInstalled = false;
 
 	// DOM refs
 	private topDailyBtn!: HTMLButtonElement;
 	private menuBtn!: HTMLButtonElement;
 	private menuEl!: HTMLElement;
 	private menuDailyBtn!: HTMLButtonElement;
+	private menuInstallDivider!: HTMLHRElement;
+	private menuInstallEl!: HTMLElement;
 	private movesEl!: HTMLElement;
 	private mistakesEl!: HTMLElement;
 	private modeTagEl!: HTMLElement;
@@ -124,6 +133,12 @@ export class FillupApp {
 									<button type="button" class="menu-item" role="menuitem" id="menu-history">
 										${icons.history}<span>History</span>
 									</button>
+									<hr class="menu-divider" id="menu-install-divider" />
+									<install class="menu-install" id="menu-install">
+										<button type="button" class="menu-item" role="menuitem" id="menu-install-fallback">
+											${icons.install}<span>Install</span>
+										</button>
+									</install>
 								</div>
 							</div>
 						</div>
@@ -167,10 +182,14 @@ export class FillupApp {
 		this.menuBtn = this.root.querySelector("#btn-menu")!;
 		this.menuEl = this.root.querySelector("#app-menu")!;
 		this.menuDailyBtn = this.root.querySelector("#menu-daily")!;
+		this.menuInstallDivider = this.root.querySelector("#menu-install-divider")!;
+		this.menuInstallEl = this.root.querySelector("#menu-install")!;
 		this.movesEl = this.root.querySelector("#hud-moves")!;
 		this.mistakesEl = this.root.querySelector("#hud-mistakes")!;
 		this.modeTagEl = this.root.querySelector("#hud-mode")!;
 		this.toastEl = this.root.querySelector("#toast")!;
+
+		this.setupInstallPrompt();
 
 		this.topDailyBtn.addEventListener("click", () => {
 			this.closeMenu();
@@ -276,11 +295,74 @@ export class FillupApp {
 	private toggleMenu(): void {
 		if (this.menuEl.hidden) {
 			this.updateDailyMenuState();
+			this.updateInstallMenuState();
 			this.menuEl.hidden = false;
 			this.menuBtn.setAttribute("aria-expanded", "true");
 		} else {
 			this.closeMenu();
 		}
+	}
+
+	private setupInstallPrompt(): void {
+		this.updateInstallMenuState();
+
+		window.addEventListener("beforeinstallprompt", (e) => {
+			e.preventDefault();
+			this.deferredInstallPrompt = e as BeforeInstallPromptEvent;
+		});
+
+		window.addEventListener("appinstalled", () => {
+			this.isInstalled = true;
+			this.deferredInstallPrompt = null;
+			this.updateInstallMenuState();
+		});
+
+		this.menuInstallEl.addEventListener("installresult", (e) => {
+			if ((e as Event & { result?: string }).result === "success") {
+				this.isInstalled = true;
+				this.deferredInstallPrompt = null;
+				this.updateInstallMenuState();
+			}
+		});
+
+		this.root
+			.querySelector("#menu-install-fallback")
+			?.addEventListener("click", async () => {
+				this.closeMenu();
+				if (this.deferredInstallPrompt) {
+					const prompt = this.deferredInstallPrompt;
+					this.deferredInstallPrompt = null;
+					await prompt.prompt();
+					const choice = await prompt.userChoice;
+					if (choice.outcome === "accepted") {
+						this.isInstalled = true;
+						this.updateInstallMenuState();
+					}
+					return;
+				}
+				this.showToast("Use your browser's menu to install Fillup");
+			});
+	}
+
+	private isPwaInstalled(): boolean {
+		if (this.isInstalled) {
+			return true;
+		}
+		if (window.matchMedia?.("(display-mode: standalone)").matches) {
+			return true;
+		}
+		if (
+			(navigator as Navigator & { standalone?: boolean }).standalone === true
+		) {
+			return true;
+		}
+		return false;
+	}
+
+	private updateInstallMenuState(): void {
+		const hide = this.isPwaInstalled();
+		this.menuInstallDivider.hidden = hide;
+		this.menuInstallEl.hidden = hide;
 	}
 
 	private closeMenu(): void {
