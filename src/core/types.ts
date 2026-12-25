@@ -62,6 +62,8 @@ export type ActionResult =
 			markedCell?: CellCoord;
 	  };
 
+export type PlayMode = "levels" | "daily" | "random";
+
 export interface CompletionRecord {
 	seed: string;
 	size: number;
@@ -70,6 +72,8 @@ export interface CompletionRecord {
 	completedAt: string;
 	isDaily?: boolean;
 	dateKey?: string;
+	mode?: PlayMode;
+	level?: number;
 }
 
 export interface SavedActiveGame {
@@ -81,6 +85,10 @@ export interface SavedActiveGame {
 	completedRegionOrder?: number[];
 	mistakeMarkKeys?: string[];
 	updatedAt: string;
+}
+
+export interface SavedActiveLevel extends SavedActiveGame {
+	level: number;
 }
 
 export interface DailyRecord {

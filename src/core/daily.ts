@@ -53,8 +53,7 @@ export function getDailyStartIso(dateKey: string): string {
 	return `${dateKey}T00:00:01${offset}`;
 }
 
-export function getDailyPuzzleInfo(now: Date = new Date()): DailyPuzzleInfo {
-	const dateKey = getDailyDateKey(now);
+export function getDailyPuzzleInfoForDateKey(dateKey: string): DailyPuzzleInfo {
 	const startIso = getDailyStartIso(dateKey);
 	const rng = createRng(`daily:${startIso}`);
 	const code = randomCodeFromRng(rng);
@@ -64,6 +63,10 @@ export function getDailyPuzzleInfo(now: Date = new Date()): DailyPuzzleInfo {
 		seed: `${DAILY_PUZZLE_SIZE}-${code}`,
 		size: DAILY_PUZZLE_SIZE,
 	};
+}
+
+export function getDailyPuzzleInfo(now: Date = new Date()): DailyPuzzleInfo {
+	return getDailyPuzzleInfoForDateKey(getDailyDateKey(now));
 }
 
 function getNextDateKey(dateKey: string): string {

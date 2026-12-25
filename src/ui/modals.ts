@@ -5,13 +5,15 @@ import {
 	type DailyRecord,
 	type GameSettings,
 	type GridSize,
+	type PlayMode,
 	type ThemePreference,
 } from "../core/types";
 import {
 	computeDailyStreak,
-	getAggregateStats,
+	getStatsForRecords,
 	listDailyScores,
-	loadHistory,
+	listLevelHistory,
+	listRandomHistory,
 } from "../storage/localStore";
 import { icons } from "./icons";
 
@@ -109,6 +111,7 @@ export interface SeedModalOptions {
 
 export interface HistoryModalOptions {
 	todayKey: string;
+	currentLevel: number;
 	onReplaySeed: (seed: string) => void;
 }
 
@@ -117,8 +120,10 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 	const body = dialog.querySelector(".modal-body")!;
 	const dailyScores = listDailyScores();
 	const streak = computeDailyStreak(opts.todayKey);
-	const stats = getAggregateStats();
-	const history = loadHistory().filter((r) => !r.isDaily);
+	const levelHistory = listLevelHistory();
+	const levelStats = getStatsForRecords(levelHistory);
+	const randomHistory = listRandomHistory();
+	const randomStats = getStatsForRecords(randomHistory);
 
 	const renderDailyRow = (r: DailyRecord): string => `
 		<div class="history-row">
@@ -133,7 +138,20 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 		</div>
 	`;
 
-	const renderFreeRow = (r: CompletionRecord): string => `
+	const renderLevelRow = (r: CompletionRecord): string => `
+		<div class="history-row">
+			<div>
+				<div class="history-primary">Level ${r.level ?? "?"}</div>
+				<div class="history-sub">${r.size}×${r.size} · ${new Date(r.completedAt).toLocaleDateString()}</div>
+			</div>
+			<div class="history-metrics">
+				<span>${r.moves} moves</span>
+				<span class="${r.mistakes === 0 ? "metric-perfect" : "metric-mistake"}">${r.mistakes} ${r.mistakes === 1 ? "mistake" : "mistakes"}</span>
+			</div>
+		</div>
+	`;
+
+	const renderRandomRow = (r: CompletionRecord): string => `
 		<button type="button" class="history-row history-row-btn" data-replay-seed="${escapeHtml(r.seed)}">
 			<div>
 				<div class="history-primary">${escapeHtml(r.seed)}</div>
@@ -151,17 +169,33 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 		dailyListHtml = dailyScores.map(renderDailyRow).join("");
 	}
 
-	let freeListHtml = `<p class="empty-note">No free-play puzzles completed yet.</p>`;
-	if (history.length > 0) {
-		freeListHtml = history.slice(0, 50).map(renderFreeRow).join("");
+	let levelListHtml = `<p class="empty-note">No levels completed yet.</p>`;
+	if (levelHistory.length > 0) {
+		levelListHtml = levelHistory.slice(0, 50).map(renderLevelRow).join("");
+	}
+
+	let randomListHtml = `<p class="empty-note">No random puzzles completed yet.</p>`;
+	if (randomHistory.length > 0) {
+		randomListHtml = randomHistory.slice(0, 50).map(renderRandomRow).join("");
 	}
 
 	body.innerHTML = `
 		<div class="tabs" role="tablist">
-			<button type="button" class="tab is-active" role="tab" aria-selected="true" data-tab="daily">Daily Scores</button>
-			<button type="button" class="tab" role="tab" aria-selected="false" data-tab="free">Free Play</button>
+			<button type="button" class="tab is-active" role="tab" aria-selected="true" data-tab="levels">Levels</button>
+			<button type="button" class="tab" role="tab" aria-selected="false" data-tab="daily">Daily</button>
+			<button type="button" class="tab" role="tab" aria-selected="false" data-tab="random">Random</button>
 		</div>
-		<div class="tab-panel" data-panel="daily">
+		<div class="tab-panel" data-panel="levels">
+			<div class="stats-grid">
+				<div class="stat-box"><div class="stat-value">${levelStats.totalPlayed}</div><div class="stat-label">Completed</div></div>
+				<div class="stat-box"><div class="stat-value">${opts.currentLevel}</div><div class="stat-label">Current Level</div></div>
+				<div class="stat-box"><div class="stat-value">${levelStats.avgMoves}</div><div class="stat-label">Avg Moves</div></div>
+			</div>
+			<div class="history-list">
+				${levelListHtml}
+			</div>
+		</div>
+		<div class="tab-panel" data-panel="daily" hidden>
 			<div class="stats-grid">
 				<div class="stat-box"><div class="stat-value">${dailyScores.length}</div><div class="stat-label">Completed</div></div>
 				<div class="stat-box"><div class="stat-value">${streak}</div><div class="stat-label">Day Streak</div></div>
@@ -170,14 +204,14 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 				${dailyListHtml}
 			</div>
 		</div>
-		<div class="tab-panel" data-panel="free" hidden>
+		<div class="tab-panel" data-panel="random" hidden>
 			<div class="stats-grid">
-				<div class="stat-box"><div class="stat-value">${stats.totalPlayed}</div><div class="stat-label">Solved</div></div>
-				<div class="stat-box"><div class="stat-value">${stats.perfectWins}</div><div class="stat-label">0 Mistakes</div></div>
-				<div class="stat-box"><div class="stat-value">${stats.avgMoves}</div><div class="stat-label">Avg Moves</div></div>
+				<div class="stat-box"><div class="stat-value">${randomStats.totalPlayed}</div><div class="stat-label">Solved</div></div>
+				<div class="stat-box"><div class="stat-value">${randomStats.perfectWins}</div><div class="stat-label">0 Mistakes</div></div>
+				<div class="stat-box"><div class="stat-value">${randomStats.avgMoves}</div><div class="stat-label">Avg Moves</div></div>
 			</div>
 			<div class="history-list">
-				${freeListHtml}
+				${randomListHtml}
 			</div>
 		</div>
 	`;
@@ -236,7 +270,7 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 			</div>
 		</div>
 		<div class="modal-section">
-			<div class="field-label">Default Grid Size</div>
+			<div class="field-label">Random Puzzle Size</div>
 			<div class="size-pills">
 				${GRID_SIZES.map(
 					(s) =>
@@ -252,7 +286,7 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 			<input type="checkbox" id="opt-automark" ${current.autoMarkCompleted ? "checked" : ""} />
 		</label>
 		<div class="modal-actions">
-			<button type="button" class="btn btn-danger" id="btn-clear-history">Clear Free-Play History</button>
+			<button type="button" class="btn btn-danger" id="btn-clear-history">Clear Puzzle History</button>
 		</div>
 	`;
 
@@ -312,19 +346,78 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 	dialog.showModal();
 }
 
+export interface RandomPuzzleModalOptions {
+	initialSize: GridSize;
+	onStart: (size: GridSize) => void;
+}
+
+export function openRandomPuzzleModal(opts: RandomPuzzleModalOptions): void {
+	const dialog = createDialog("Random Puzzle", "modal-random");
+	const body = dialog.querySelector(".modal-body")!;
+	let selectedSize: GridSize = opts.initialSize;
+
+	body.innerHTML = `
+		<div class="modal-section">
+			<div class="field-label">Puzzle Size</div>
+			<div class="size-pills">
+				${GRID_SIZES.map(
+					(s) =>
+						`<button type="button" class="size-pill${s === selectedSize ? " is-active" : ""}" data-random-size="${s}">${s}×${s}</button>`
+				).join("")}
+			</div>
+		</div>
+		<div class="modal-actions">
+			<button type="button" class="btn btn-primary" data-action="start">${icons.shuffle}<span>Start Puzzle</span></button>
+			<button type="button" class="btn" data-action="cancel">Cancel</button>
+		</div>
+	`;
+
+	body
+		.querySelectorAll<HTMLButtonElement>("[data-random-size]")
+		.forEach((btn) => {
+			btn.addEventListener("click", () => {
+				selectedSize = Number(btn.dataset.randomSize) as GridSize;
+				body
+					.querySelectorAll<HTMLButtonElement>("[data-random-size]")
+					.forEach((el) =>
+						el.classList.toggle(
+							"is-active",
+							Number(el.dataset.randomSize) === selectedSize
+						)
+					);
+			});
+		});
+
+	body
+		.querySelector('[data-action="cancel"]')
+		?.addEventListener("click", () => dialog.close());
+	body.querySelector('[data-action="start"]')?.addEventListener("click", () => {
+		dialog.close();
+		opts.onStart(selectedSize);
+	});
+
+	dialog.showModal();
+}
+
 export interface ConfirmNewPuzzleModalOptions {
+	title?: string;
+	message?: string;
+	confirmLabel?: string;
 	onConfirm: () => void;
 }
 
 export function openConfirmNewPuzzleModal(
 	opts: ConfirmNewPuzzleModalOptions
 ): void {
-	const dialog = createDialog("Start a new puzzle?", "modal-confirm");
+	const dialog = createDialog(
+		opts.title ?? "Start a new puzzle?",
+		"modal-confirm"
+	);
 	const body = dialog.querySelector(".modal-body")!;
 	body.innerHTML = `
-		<p class="confirm-message">You won't be able to come back to this one.</p>
+		<p class="confirm-message">${escapeHtml(opts.message ?? "You won't be able to come back to this one.")}</p>
 		<div class="modal-actions">
-			<button type="button" class="btn btn-primary" data-action="confirm">New Puzzle</button>
+			<button type="button" class="btn btn-primary" data-action="confirm">${escapeHtml(opts.confirmLabel ?? "New Puzzle")}</button>
 			<button type="button" class="btn" data-action="cancel">Cancel</button>
 		</div>
 	`;
@@ -343,7 +436,8 @@ export function openConfirmNewPuzzleModal(
 }
 
 export interface VictoryModalOptions {
-	isDaily: boolean;
+	mode: PlayMode;
+	level?: number;
 	dateKey?: string;
 	seed: string;
 	size: number;
@@ -351,26 +445,33 @@ export interface VictoryModalOptions {
 	mistakes: number;
 	best?: CompletionRecord;
 	onShare: () => void;
-	onNewRandom: () => void;
+	onPrimaryAction: () => void;
 }
 
 export function openVictoryModal(opts: VictoryModalOptions): void {
 	let title = "Puzzle Solved!";
-	if (opts.isDaily) {
+	if (opts.mode === "daily") {
 		title = "Daily Complete!";
+	} else if (opts.mode === "levels") {
+		title = `Level ${opts.level ?? ""} Complete!`.trim();
 	}
 	const dialog = createDialog(title, "modal-victory");
 	const body = dialog.querySelector(".modal-body")!;
 
-	let badge = `Free Play · ${opts.seed}`;
-	if (opts.isDaily) {
+	let badge = `Random · ${opts.seed}`;
+	if (opts.mode === "daily") {
 		badge = `Daily · ${opts.dateKey ?? ""}`;
+	} else if (opts.mode === "levels") {
+		badge = `Level ${opts.level ?? ""}`;
 	}
 
 	let subNote = "";
-	if (opts.isDaily) {
+	if (opts.mode === "daily") {
 		subNote = `<p class="victory-note">New Daily Puzzle in ${formatTimeUntilNextDaily()}</p>`;
 	}
+
+	const primaryLabel = opts.mode === "random" ? "New Puzzle" : "Next Level";
+	const primaryIcon = opts.mode === "random" ? icons.shuffle : icons.arrowRight;
 
 	body.innerHTML = `
 		<div class="victory-badge">${escapeHtml(badge)}</div>
@@ -382,7 +483,7 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 		${subNote}
 		<div class="modal-actions">
 			<button type="button" class="btn" data-action="share">${icons.share}<span>Copy Result</span></button>
-			<button type="button" class="btn btn-primary" data-action="new">${icons.shuffle}<span>New Puzzle</span></button>
+			<button type="button" class="btn btn-primary" data-action="new">${primaryIcon}<span>${primaryLabel}</span></button>
 		</div>
 	`;
 
@@ -391,7 +492,7 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 		?.addEventListener("click", () => opts.onShare());
 	body.querySelector('[data-action="new"]')?.addEventListener("click", () => {
 		dialog.close();
-		opts.onNewRandom();
+		opts.onPrimaryAction();
 	});
 
 	dialog.showModal();

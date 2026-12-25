@@ -68,4 +68,8 @@ export const icons = {
 		<polyline points="7 10 12 15 17 10" />
 		<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
 	</svg>`,
+	arrowRight: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<line x1="5" y1="12" x2="19" y2="12" />
+		<polyline points="12 5 19 12 12 19" />
+	</svg>`,
 };

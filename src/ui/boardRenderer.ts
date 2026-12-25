@@ -763,9 +763,18 @@ export class BoardRenderer {
 		}
 	}
 
-	setSolved(solved: boolean, isDaily: boolean = false): void {
+	setSolved(
+		solved: boolean,
+		isDaily: boolean = false,
+		nextAction: "next-level" | "new-puzzle" = "new-puzzle"
+	): void {
 		if (!this.newPuzzleBtn) {
 			return;
+		}
+		if (nextAction === "next-level") {
+			this.newPuzzleBtn.innerHTML = `${icons.arrowRight}<span>Next Level</span>`;
+		} else {
+			this.newPuzzleBtn.innerHTML = `${icons.shuffle}<span>New Puzzle</span>`;
 		}
 		this.newPuzzleBtn.classList.toggle("is-visible", solved);
 		let tabIndex = -1;

@@ -4,12 +4,16 @@ import {
 	type CompletionRecord,
 	type DailyRecord,
 	type GameSettings,
+	type PlayMode,
 	type SavedActiveGame,
+	type SavedActiveLevel,
 } from "../core/types";
 
 const STORAGE_KEYS = {
 	history: "fillup:v1:history",
 	active: "fillup:v1:active",
+	activeLevel: "fillup:v1:activeLevel",
+	currentLevel: "fillup:v1:currentLevel",
 	daily: "fillup:v1:daily",
 	settings: "fillup:v1:settings",
 	lastMode: "fillup:v1:lastMode",
@@ -32,23 +36,47 @@ export function markHowToPlaySeen(): void {
 	}
 }
 
-export type LastPlayMode = "free" | "daily";
+export type LastPlayMode = PlayMode;
 
 export function loadLastMode(): LastPlayMode {
 	try {
 		const raw = window.localStorage.getItem(STORAGE_KEYS.lastMode);
-		if (raw === "daily") {
-			return "daily";
+		if (raw === "daily" || raw === "random" || raw === "levels") {
+			return raw;
 		}
-		return "free";
+		return "levels";
 	} catch {
-		return "free";
+		return "levels";
 	}
 }
 
 export function saveLastMode(mode: LastPlayMode): void {
 	try {
 		window.localStorage.setItem(STORAGE_KEYS.lastMode, mode);
+	} catch {
+		// ignore
+	}
+}
+
+export function loadCurrentLevel(): number {
+	try {
+		const raw = window.localStorage.getItem(STORAGE_KEYS.currentLevel);
+		const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+		if (Number.isInteger(parsed) && parsed >= 1) {
+			return parsed;
+		}
+		return 1;
+	} catch {
+		return 1;
+	}
+}
+
+export function saveCurrentLevel(level: number): void {
+	if (!Number.isInteger(level) || level < 1) {
+		return;
+	}
+	try {
+		window.localStorage.setItem(STORAGE_KEYS.currentLevel, String(level));
 	} catch {
 		// ignore
 	}
@@ -124,8 +152,21 @@ export interface AggregateStats {
 	avgMistakes: number;
 }
 
-export function getAggregateStats(): AggregateStats {
-	const history = loadHistory().filter((r) => !r.isDaily);
+export function listLevelHistory(): CompletionRecord[] {
+	return loadHistory().filter(
+		(r) => !r.isDaily && (r.mode === "levels" || typeof r.level === "number")
+	);
+}
+
+export function listRandomHistory(): CompletionRecord[] {
+	return loadHistory().filter(
+		(r) => !r.isDaily && r.mode !== "levels" && typeof r.level !== "number"
+	);
+}
+
+export function getStatsForRecords(
+	history: CompletionRecord[]
+): AggregateStats {
 	if (history.length === 0) {
 		return { totalPlayed: 0, perfectWins: 0, avgMoves: 0, avgMistakes: 0 };
 	}
@@ -138,6 +179,10 @@ export function getAggregateStats(): AggregateStats {
 		avgMoves: Math.round((totalMoves / history.length) * 10) / 10,
 		avgMistakes: Math.round((totalMistakes / history.length) * 10) / 10,
 	};
+}
+
+export function getAggregateStats(): AggregateStats {
+	return getStatsForRecords(listRandomHistory());
 }
 
 export function loadActiveGame(): SavedActiveGame | null {
@@ -155,6 +200,36 @@ export function saveActiveGame(game: SavedActiveGame): void {
 export function clearActiveGame(): void {
 	try {
 		window.localStorage.removeItem(STORAGE_KEYS.active);
+	} catch {
+		// ignore
+	}
+}
+
+export function loadActiveLevel(): SavedActiveLevel | null {
+	const data = readJson<SavedActiveLevel | null>(
+		STORAGE_KEYS.activeLevel,
+		null
+	);
+	if (
+		!data ||
+		typeof data.level !== "number" ||
+		!Number.isInteger(data.level) ||
+		data.level < 1 ||
+		typeof data.seed !== "string" ||
+		!Array.isArray(data.board)
+	) {
+		return null;
+	}
+	return data;
+}
+
+export function saveActiveLevel(game: SavedActiveLevel): void {
+	writeJson(STORAGE_KEYS.activeLevel, game);
+}
+
+export function clearActiveLevel(): void {
+	try {
+		window.localStorage.removeItem(STORAGE_KEYS.activeLevel);
 	} catch {
 		// ignore
 	}

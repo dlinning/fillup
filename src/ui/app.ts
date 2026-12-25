@@ -1,4 +1,5 @@
 import { getDailyPuzzleInfo, type DailyPuzzleInfo } from "../core/daily";
+import { getLevelPuzzleInfo } from "../core/levels";
 import {
 	applyFill,
 	applyMark,
@@ -13,19 +14,25 @@ import {
 	CELL_STATE_IDS,
 	type GameSettings,
 	type GridSize,
+	type PlayMode,
 	type ThemePreference,
 } from "../core/types";
 import {
+	clearActiveLevel,
 	clearHistory,
 	getBestForSeed,
 	hasSeenHowToPlay,
 	loadActiveGame,
+	loadActiveLevel,
+	loadCurrentLevel,
 	loadDailyRecord,
 	loadLastMode,
 	loadSettings,
 	markHowToPlaySeen,
 	recordCompletion,
 	saveActiveGame,
+	saveActiveLevel,
+	saveCurrentLevel,
 	saveDailyRecord,
 	saveLastMode,
 	saveSettings,
@@ -36,11 +43,10 @@ import {
 	openConfirmNewPuzzleModal,
 	openHistoryModal,
 	openHowToPlayModal,
+	openRandomPuzzleModal,
 	openSettingsModal,
 	openVictoryModal,
 } from "./modals";
-
-type PlayMode = "free" | "daily";
 
 interface BeforeInstallPromptEvent extends Event {
 	prompt: () => Promise<void>;
@@ -50,7 +56,9 @@ interface BeforeInstallPromptEvent extends Event {
 export class FillupApp {
 	private root: HTMLElement;
 	private settings: GameSettings;
-	private mode: PlayMode = "free";
+	private mode: PlayMode = "levels";
+	private currentLevel: number;
+	private activeLevelNumber: number;
 	private dailyInfo: DailyPuzzleInfo;
 	private session!: GameSession;
 	private renderer: BoardRenderer;
@@ -63,6 +71,7 @@ export class FillupApp {
 	private menuBtn!: HTMLButtonElement;
 	private menuEl!: HTMLElement;
 	private menuDailyBtn!: HTMLButtonElement;
+	private footerActionBtn!: HTMLButtonElement;
 	private menuInstallDivider!: HTMLHRElement;
 	private menuInstallEl!: HTMLElement;
 	private movesEl!: HTMLElement;
@@ -73,6 +82,8 @@ export class FillupApp {
 	constructor(root: HTMLElement) {
 		this.root = root;
 		this.settings = loadSettings();
+		this.currentLevel = loadCurrentLevel();
+		this.activeLevelNumber = this.currentLevel;
 		this.applyTheme();
 		this.dailyInfo = getDailyPuzzleInfo();
 
@@ -81,18 +92,25 @@ export class FillupApp {
 		this.renderer = new BoardRenderer(boardMount, {
 			onCellAction: (r, c, action) => this.handleAction(r, c, action),
 			getCellState: (r, c) => this.session.board[r]?.[c],
-			onNewPuzzle: () => this.startRandomFreePlay(this.settings.defaultSize),
+			onNewPuzzle: () => {
+				if (this.mode === "random") {
+					this.startRandomPuzzle(this.settings.defaultSize);
+				} else {
+					this.openLevel(this.currentLevel);
+				}
+			},
 			onShareResult: () => {
 				if (this.mode !== "daily" || !this.session.solved) {
 					return;
 				}
 				this.copyText(
 					this.formatShareText(
-						true,
+						"daily",
 						this.session.puzzle.seed,
 						this.session.moves,
 						this.session.mistakes,
 						this.dailyInfo.dateKey,
+						undefined,
 						this.session.completedRegionOrder,
 						this.session.regionMistakes
 					),
@@ -129,8 +147,11 @@ export class FillupApp {
 									<button type="button" class="menu-item" role="menuitem" id="menu-daily">
 										${icons.calendar}<span>Daily Puzzle</span>
 									</button>
+									<button type="button" class="menu-item" role="menuitem" id="menu-next-level">
+										${icons.arrowRight}<span>Next Level</span>
+									</button>
 									<button type="button" class="menu-item" role="menuitem" id="menu-random">
-										${icons.shuffle}<span>New Puzzle</span>
+										${icons.shuffle}<span>Random Puzzle</span>
 									</button>
 									<hr class="menu-divider" />
 									<button type="button" class="menu-item" role="menuitem" id="menu-help">
@@ -155,7 +176,7 @@ export class FillupApp {
 							<span class="hud-label">Moves</span>
 							<span class="hud-value" id="hud-moves">0</span>
 						</div>
-						<div class="hud-mode" id="hud-mode">Free Play</div>
+						<div class="hud-mode" id="hud-mode">Level 1</div>
 						<div class="hud-stat">
 							<span class="hud-label">Mistakes</span>
 							<span class="hud-value" id="hud-mistakes">0</span>
@@ -174,8 +195,8 @@ export class FillupApp {
 						<span><strong>Drag</strong> Mark X</span>
 					</div>
 					<div class="control-actions">
-						<button type="button" class="btn" id="btn-new-footer" title="New random puzzle" aria-label="New random puzzle">
-							${icons.shuffle}<span>New</span>
+						<button type="button" class="btn" id="btn-new-footer" title="Next level" aria-label="Next level">
+							${icons.arrowRight}<span>Next Level</span>
 						</button>
 					</div>
 				</footer>
@@ -188,6 +209,7 @@ export class FillupApp {
 		this.menuBtn = this.root.querySelector("#btn-menu")!;
 		this.menuEl = this.root.querySelector("#app-menu")!;
 		this.menuDailyBtn = this.root.querySelector("#menu-daily")!;
+		this.footerActionBtn = this.root.querySelector("#btn-new-footer")!;
 		this.menuInstallDivider = this.root.querySelector("#menu-install-divider")!;
 		this.menuInstallEl = this.root.querySelector("#menu-install")!;
 		this.movesEl = this.root.querySelector("#hud-moves")!;
@@ -229,16 +251,28 @@ export class FillupApp {
 			this.openDaily();
 		});
 
-		const newRandom = () => {
+		this.root
+			.querySelector("#menu-next-level")
+			?.addEventListener("click", () => {
+				this.closeMenu();
+				this.requestNextLevel();
+			});
+
+		this.root.querySelector("#menu-random")?.addEventListener("click", () => {
 			this.closeMenu();
-			this.requestNewRandomPuzzle(this.settings.defaultSize);
-		};
-		this.root
-			.querySelector("#menu-random")
-			?.addEventListener("click", newRandom);
-		this.root
-			.querySelector("#btn-new-footer")
-			?.addEventListener("click", newRandom);
+			openRandomPuzzleModal({
+				initialSize: this.settings.defaultSize,
+				onStart: (size) => this.requestNewRandomPuzzle(size),
+			});
+		});
+
+		this.footerActionBtn.addEventListener("click", () => {
+			if (this.mode === "random") {
+				this.requestNewRandomPuzzle(this.settings.defaultSize);
+			} else {
+				this.requestNextLevel();
+			}
+		});
 
 		this.root.querySelector("#menu-help")?.addEventListener("click", () => {
 			this.closeMenu();
@@ -249,7 +283,8 @@ export class FillupApp {
 			this.dailyInfo = getDailyPuzzleInfo();
 			openHistoryModal({
 				todayKey: this.dailyInfo.dateKey,
-				onReplaySeed: (seed) => this.loadFreePlaySeed(seed),
+				currentLevel: this.currentLevel,
+				onReplaySeed: (seed) => this.loadRandomSeed(seed),
 			});
 		});
 		this.root.querySelector("#btn-settings")?.addEventListener("click", () => {
@@ -264,7 +299,7 @@ export class FillupApp {
 				},
 				onClearHistory: () => {
 					clearHistory();
-					this.showToast("Free-play history cleared");
+					this.showToast("Puzzle history cleared");
 				},
 			});
 		});
@@ -412,48 +447,89 @@ export class FillupApp {
 		if (urlSeed) {
 			try {
 				const parsed = parseSeedInput(urlSeed, this.settings.defaultSize);
-				this.loadFreePlaySeed(parsed.seed);
+				this.loadRandomSeed(parsed.seed);
 				return;
 			} catch {
-				this.showToast("Invalid seed in URL — starting a random puzzle");
+				this.showToast("Invalid seed in URL — starting current level");
 			}
 		}
 
-		if (loadLastMode() === "daily") {
+		const lastMode = loadLastMode();
+		if (lastMode === "daily") {
 			this.dailyInfo = getDailyPuzzleInfo();
 			const existing = loadDailyRecord(this.dailyInfo.dateKey);
-			if (existing) {
-				const puzzle = generatePuzzle(this.dailyInfo.seed);
-				this.mode = "daily";
-				this.session = createGameSession(puzzle, {
-					board: existing.board,
-					moves: existing.moves,
-					mistakes: existing.mistakes,
-					regionMistakes: existing.regionMistakes,
-					completedRegionOrder: existing.completedRegionOrder,
-					mistakeMarkKeys: existing.mistakeMarkKeys,
-				});
-				this.syncUrlSeed(null);
-				this.renderAll();
-				return;
-			}
+			const puzzle = generatePuzzle(this.dailyInfo.seed);
+			this.mode = "daily";
+			this.session = createGameSession(puzzle, existing ?? undefined);
+			this.syncUrlSeed(null);
+			this.renderAll();
+			return;
 		}
 
-		const saved = loadActiveGame();
-		if (saved) {
-			try {
-				const puzzle = generatePuzzle(saved.seed);
-				this.mode = "free";
-				this.session = createGameSession(puzzle, saved);
-				this.syncUrlSeed(puzzle.seed);
-				this.renderAll();
-				return;
-			} catch {
-				// fall through to fresh random
+		if (lastMode === "random") {
+			const saved = loadActiveGame();
+			if (saved) {
+				try {
+					const puzzle = generatePuzzle(saved.seed);
+					this.mode = "random";
+					this.session = createGameSession(puzzle, saved);
+					this.syncUrlSeed(puzzle.seed);
+					this.renderAll();
+					return;
+				} catch {
+					// fall through to fresh random
+				}
 			}
+			this.startRandomPuzzle(this.settings.defaultSize);
+			return;
 		}
 
-		this.startRandomFreePlay(this.settings.defaultSize);
+		this.openLevel(this.currentLevel);
+	}
+
+	private openLevel(level: number): void {
+		const info = getLevelPuzzleInfo(level);
+		const puzzle = generatePuzzle(info.seed);
+		this.mode = "levels";
+		this.activeLevelNumber = level;
+		saveLastMode("levels");
+
+		const saved = loadActiveLevel();
+		const matchingSaved =
+			saved && saved.level === level && saved.seed === puzzle.seed
+				? saved
+				: undefined;
+		this.session = createGameSession(puzzle, matchingSaved);
+		this.persistCurrent();
+		this.syncUrlSeed(null);
+		this.renderAll();
+	}
+
+	private requestNextLevel(): void {
+		if (this.mode !== "levels") {
+			this.openLevel(this.currentLevel);
+			return;
+		}
+		if (this.session.solved || !this.isSessionInProgress()) {
+			const nextLevel = this.session.solved
+				? Math.max(this.currentLevel, this.activeLevelNumber + 1)
+				: this.activeLevelNumber + 1;
+			this.currentLevel = nextLevel;
+			saveCurrentLevel(this.currentLevel);
+			this.openLevel(this.currentLevel);
+			return;
+		}
+		const targetLevel = this.activeLevelNumber + 1;
+		openConfirmNewPuzzleModal({
+			title: `Skip to Level ${targetLevel}?`,
+			message: `You haven't finished Level ${this.activeLevelNumber} yet.`,
+			confirmLabel: `Level ${targetLevel}`,
+			onConfirm: () => {
+				this.currentLevel = targetLevel;
+				saveCurrentLevel(this.currentLevel);
+				this.openLevel(this.currentLevel);
+			},
+		});
 	}
 
 	private openDaily(): void {
@@ -462,7 +538,7 @@ export class FillupApp {
 
 		if (existing && existing.status === "completed") {
 			openVictoryModal({
-				isDaily: true,
+				mode: "daily",
 				dateKey: existing.dateKey,
 				seed: existing.seed,
 				size: this.dailyInfo.size,
@@ -471,17 +547,18 @@ export class FillupApp {
 				onShare: () =>
 					this.copyText(
 						this.formatShareText(
-							true,
+							"daily",
 							existing.seed,
 							existing.moves,
 							existing.mistakes,
 							existing.dateKey,
+							undefined,
 							existing.completedRegionOrder,
 							existing.regionMistakes
 						),
 						"Daily result copied"
 					),
-				onNewRandom: () => this.startRandomFreePlay(this.settings.defaultSize),
+				onPrimaryAction: () => this.openLevel(this.currentLevel),
 			});
 			return;
 		}
@@ -509,24 +586,24 @@ export class FillupApp {
 	}
 
 	private requestNewRandomPuzzle(size: GridSize): void {
-		if (this.isSessionInProgress()) {
+		if (this.mode === "random" && this.isSessionInProgress()) {
 			openConfirmNewPuzzleModal({
-				onConfirm: () => this.startRandomFreePlay(size),
+				onConfirm: () => this.startRandomPuzzle(size),
 			});
 			return;
 		}
-		this.startRandomFreePlay(size);
+		this.startRandomPuzzle(size);
 	}
 
-	private startRandomFreePlay(size: GridSize): void {
+	private startRandomPuzzle(size: GridSize): void {
 		const seed = generateRandomSeed(size);
-		this.loadFreePlaySeed(seed);
+		this.loadRandomSeed(seed);
 	}
 
-	private loadFreePlaySeed(seed: string): void {
+	private loadRandomSeed(seed: string): void {
 		const puzzle = generatePuzzle(seed);
-		this.mode = "free";
-		saveLastMode("free");
+		this.mode = "random";
+		saveLastMode("random");
 		const saved = loadActiveGame();
 		let matchingSaved = undefined;
 		if (saved && saved.seed === puzzle.seed) {
@@ -585,7 +662,11 @@ export class FillupApp {
 		this.persistCurrent();
 
 		if (this.session.solved) {
-			this.renderer.setSolved(true, this.mode === "daily");
+			this.renderer.setSolved(
+				true,
+				this.mode === "daily",
+				this.mode === "random" ? "new-puzzle" : "next-level"
+			);
 			this.handleVictory();
 		}
 	}
@@ -593,8 +674,11 @@ export class FillupApp {
 	private handleVictory(): void {
 		const { puzzle, moves, mistakes } = this.session;
 		const completedAt = new Date().toISOString();
+		const completedMode = this.mode;
+		const completedLevel =
+			completedMode === "levels" ? this.activeLevelNumber : undefined;
 
-		if (this.mode === "daily") {
+		if (completedMode === "daily") {
 			saveDailyRecord({
 				dateKey: this.dailyInfo.dateKey,
 				startIso: this.dailyInfo.startIso,
@@ -616,8 +700,26 @@ export class FillupApp {
 				completedAt,
 				isDaily: true,
 				dateKey: this.dailyInfo.dateKey,
+				mode: "daily",
 			});
 			this.updateDailyMenuState();
+		} else if (completedMode === "levels") {
+			recordCompletion({
+				seed: puzzle.seed,
+				size: puzzle.size,
+				moves,
+				mistakes,
+				completedAt,
+				isDaily: false,
+				mode: "levels",
+				level: this.activeLevelNumber,
+			});
+			this.currentLevel = Math.max(
+				this.currentLevel,
+				this.activeLevelNumber + 1
+			);
+			saveCurrentLevel(this.currentLevel);
+			clearActiveLevel();
 		} else {
 			recordCompletion({
 				seed: puzzle.seed,
@@ -626,21 +728,19 @@ export class FillupApp {
 				mistakes,
 				completedAt,
 				isDaily: false,
+				mode: "random",
 			});
 		}
 
-		const isDaily = this.mode === "daily";
-		let dateKey: string | undefined;
-		let best = undefined;
-		if (isDaily) {
-			dateKey = this.dailyInfo.dateKey;
-		} else {
-			best = getBestForSeed(puzzle.seed);
-		}
+		const dateKey =
+			completedMode === "daily" ? this.dailyInfo.dateKey : undefined;
+		const best =
+			completedMode === "random" ? getBestForSeed(puzzle.seed) : undefined;
 
 		window.setTimeout(() => {
 			openVictoryModal({
-				isDaily,
+				mode: completedMode,
+				level: completedLevel,
 				dateKey,
 				seed: puzzle.seed,
 				size: puzzle.size,
@@ -650,17 +750,24 @@ export class FillupApp {
 				onShare: () =>
 					this.copyText(
 						this.formatShareText(
-							isDaily,
+							completedMode,
 							puzzle.seed,
 							moves,
 							mistakes,
 							dateKey,
+							completedLevel,
 							this.session.completedRegionOrder,
 							this.session.regionMistakes
 						),
 						"Result copied"
 					),
-				onNewRandom: () => this.startRandomFreePlay(this.settings.defaultSize),
+				onPrimaryAction: () => {
+					if (completedMode === "random") {
+						this.startRandomPuzzle(this.settings.defaultSize);
+					} else {
+						this.openLevel(this.currentLevel);
+					}
+				},
 			});
 		}, 260);
 	}
@@ -686,6 +793,15 @@ export class FillupApp {
 				mistakeMarkKeys: [...this.session.mistakeMarkKeys],
 				completedAt,
 			});
+		} else if (this.mode === "levels") {
+			if (this.session.solved) {
+				clearActiveLevel();
+			} else {
+				saveActiveLevel({
+					...serializeSession(this.session),
+					level: this.activeLevelNumber,
+				});
+			}
 		} else {
 			saveActiveGame(serializeSession(this.session));
 		}
@@ -697,15 +813,34 @@ export class FillupApp {
 			this.session.board,
 			this.session.mistakeMarkKeys
 		);
-		this.renderer.setSolved(this.session.solved, this.mode === "daily");
-		let modeText = "Free Play";
+		this.renderer.setSolved(
+			this.session.solved,
+			this.mode === "daily",
+			this.mode === "random" ? "new-puzzle" : "next-level"
+		);
+		let modeText = `Level ${this.activeLevelNumber}`;
 		if (this.mode === "daily") {
 			modeText = `Daily · ${this.dailyInfo.dateKey}`;
+		} else if (this.mode === "random") {
+			modeText = `Random · ${this.session.puzzle.size}×${this.session.puzzle.size}`;
 		}
 		this.modeTagEl.textContent = modeText;
 		this.modeTagEl.classList.toggle("is-daily", this.mode === "daily");
+		this.updateFooterAction();
 		this.updateDailyMenuState();
 		this.updateHud();
+	}
+
+	private updateFooterAction(): void {
+		if (this.mode === "random") {
+			this.footerActionBtn.innerHTML = `${icons.shuffle}<span>New</span>`;
+			this.footerActionBtn.title = "New random puzzle";
+			this.footerActionBtn.setAttribute("aria-label", "New random puzzle");
+		} else {
+			this.footerActionBtn.innerHTML = `${icons.arrowRight}<span>Next Level</span>`;
+			this.footerActionBtn.title = "Next level";
+			this.footerActionBtn.setAttribute("aria-label", "Next level");
+		}
 	}
 
 	private updateDailyMenuState(): void {
@@ -744,11 +879,12 @@ export class FillupApp {
 	}
 
 	private formatShareText(
-		isDaily: boolean,
+		mode: PlayMode,
 		seed: string,
 		moves: number,
 		mistakes: number,
 		dateKey?: string,
+		level?: number,
 		completedRegionOrder?: number[],
 		regionMistakes?: Record<number, number>
 	): string {
@@ -756,7 +892,7 @@ export class FillupApp {
 		if (mistakes === 1) {
 			mistakeLabel = "mistake";
 		}
-		if (isDaily) {
+		if (mode === "daily") {
 			const strip = formatContainerCompletionStrip(
 				completedRegionOrder ?? [],
 				regionMistakes ?? {}
@@ -767,6 +903,9 @@ export class FillupApp {
 			}
 			lines.push(`${moves} moves · ${mistakes} ${mistakeLabel}`);
 			return lines.join("\n");
+		}
+		if (mode === "levels") {
+			return `Fillup Level ${level ?? ""}\n${moves} moves · ${mistakes} ${mistakeLabel}`;
 		}
 		return `Fillup · Seed ${seed}\n${moves} moves · ${mistakes} ${mistakeLabel}`;
 	}
