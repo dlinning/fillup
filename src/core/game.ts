@@ -1,0 +1,202 @@
+import {
+	cloneBoard,
+	createEmptyBoard,
+	getAutoMarkCells,
+	getCellsAtOrBelowRow,
+	isBoardSolved,
+} from "./rules";
+import { hasConsistentSolution } from "./solver";
+import type {
+	ActionResult,
+	CellState,
+	Puzzle,
+	RegionData,
+	SavedActiveGame,
+} from "./types";
+
+export interface GameSession {
+	puzzle: Puzzle;
+	board: CellState[][];
+	moves: number;
+	mistakes: number;
+	solved: boolean;
+}
+
+export interface ActionOptions {
+	autoMarkCompleted?: boolean;
+}
+
+function findRegionAt(
+	puzzle: Puzzle,
+	row: number,
+	col: number
+): RegionData | undefined {
+	const id = puzzle.regionGrid[row]?.[col];
+	if (id === undefined) return undefined;
+	return puzzle.regions.find((r) => r.id === id);
+}
+
+export function createGameSession(
+	puzzle: Puzzle,
+	saved?: Pick<SavedActiveGame, "board" | "moves" | "mistakes">
+): GameSession {
+	const isValidSaved =
+		saved &&
+		saved.board.length === puzzle.size &&
+		saved.board.every((row) => row.length === puzzle.size);
+
+	const board = isValidSaved
+		? cloneBoard(saved.board)
+		: createEmptyBoard(puzzle.size);
+	const moves = isValidSaved ? saved.moves : 0;
+	const mistakes = isValidSaved ? saved.mistakes : 0;
+
+	return {
+		puzzle,
+		board,
+		moves,
+		mistakes,
+		solved: isBoardSolved(board, puzzle),
+	};
+}
+
+export function serializeSession(session: GameSession): SavedActiveGame {
+	return {
+		seed: session.puzzle.seed,
+		board: cloneBoard(session.board),
+		moves: session.moves,
+		mistakes: session.mistakes,
+		updatedAt: new Date().toISOString(),
+	};
+}
+
+export function applyFill(
+	session: GameSession,
+	row: number,
+	col: number,
+	options: ActionOptions = {}
+): ActionResult {
+	if (session.solved) return { kind: "noop" };
+	const current = session.board[row]?.[col];
+	if (!current || current === "water") return { kind: "noop" };
+
+	const region = findRegionAt(session.puzzle, row, col);
+	if (!region) return { kind: "noop" };
+
+	const targetCells = getCellsAtOrBelowRow(region, row);
+	const cellsToFill = targetCells.filter(
+		(cell) => session.board[cell.row]?.[cell.col] !== "water"
+	);
+	if (cellsToFill.length === 0) return { kind: "noop" };
+
+	let isInvalid = false;
+	if (session.puzzle.isUnique) {
+		isInvalid = cellsToFill.some(
+			(cell) => session.puzzle.solution[cell.row]?.[cell.col] !== true
+		);
+	} else {
+		const testBoard = cloneBoard(session.board);
+		for (const cell of cellsToFill) {
+			const targetRow = testBoard[cell.row];
+			if (targetRow) targetRow[cell.col] = "water";
+		}
+		isInvalid = !hasConsistentSolution(
+			session.puzzle.regions,
+			session.puzzle.rowClues,
+			session.puzzle.colClues,
+			testBoard
+		);
+	}
+
+	if (isInvalid) {
+		session.moves += 1;
+		session.mistakes += 1;
+		return {
+			kind: "mistake",
+			attempt: "fill",
+			cells: cellsToFill,
+		};
+	}
+
+	for (const cell of cellsToFill) {
+		const targetRow = session.board[cell.row];
+		if (targetRow) targetRow[cell.col] = "water";
+	}
+	session.moves += 1;
+
+	const autoMarked =
+		options.autoMarkCompleted === false
+			? []
+			: getAutoMarkCells(
+					session.board,
+					session.puzzle.rowClues,
+					session.puzzle.colClues
+				);
+	for (const cell of autoMarked) {
+		const targetRow = session.board[cell.row];
+		if (targetRow) targetRow[cell.col] = "marked";
+	}
+
+	session.solved = isBoardSolved(session.board, session.puzzle);
+
+	return {
+		kind: "filled",
+		cells: cellsToFill,
+		autoMarked,
+		solved: session.solved,
+	};
+}
+
+export function applyMark(
+	session: GameSession,
+	row: number,
+	col: number
+): ActionResult {
+	if (session.solved) return { kind: "noop" };
+	const current = session.board[row]?.[col];
+	if (!current || current === "water") return { kind: "noop" };
+
+	if (current === "marked") {
+		const targetRow = session.board[row];
+		if (targetRow) targetRow[col] = "unknown";
+		return { kind: "marked", cell: { row, col }, value: false };
+	}
+
+	let isInvalid = false;
+	if (session.puzzle.isUnique) {
+		isInvalid = session.puzzle.solution[row]?.[col] === true;
+	} else {
+		const testBoard = cloneBoard(session.board);
+		const targetRow = testBoard[row];
+		if (targetRow) targetRow[col] = "marked";
+		isInvalid = !hasConsistentSolution(
+			session.puzzle.regions,
+			session.puzzle.rowClues,
+			session.puzzle.colClues,
+			testBoard
+		);
+	}
+
+	if (isInvalid) {
+		session.moves += 1;
+		session.mistakes += 1;
+		return {
+			kind: "mistake",
+			attempt: "mark",
+			cells: [{ row, col }],
+		};
+	}
+
+	const targetRow = session.board[row];
+	if (targetRow) targetRow[col] = "marked";
+	session.moves += 1;
+
+	return { kind: "marked", cell: { row, col }, value: true };
+}
+
+export function resetSession(session: GameSession): void {
+	session.board = createEmptyBoard(session.puzzle.size);
+	session.moves = 0;
+	session.mistakes = 0;
+	session.solved = false;
+}

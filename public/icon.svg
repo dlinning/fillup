@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+	<rect width="512" height="512" rx="112" fill="#f8fafc" />
+	<rect
+		x="96"
+		y="108"
+		width="320"
+		height="304"
+		rx="44"
+		fill="#e0f2fe"
+		stroke="#1d4ed8"
+		stroke-width="24"
+	/>
+	<path
+		d="M108 268 Q182 246 256 268 T404 268 L404 368 Q404 400 372 400 L140 400 Q108 400 108 368 Z"
+		fill="#0ea5e9"
+	/>
+	<line
+		x1="256"
+		y1="120"
+		x2="256"
+		y2="400"
+		stroke="#1d4ed8"
+		stroke-width="10"
+		stroke-dasharray="18 16"
+		opacity="0.35"
+	/>
+	<line
+		x1="108"
+		y1="260"
+		x2="404"
+		y2="260"
+		stroke="#1d4ed8"
+		stroke-width="10"
+		stroke-dasharray="18 16"
+		opacity="0.35"
+	/>
+	<circle cx="176" cy="336" r="18" fill="#bae6fd" opacity="0.7" />
+	<circle cx="220" cy="304" r="10" fill="#bae6fd" opacity="0.65" />
+	<circle cx="332" cy="348" r="14" fill="#bae6fd" opacity="0.7" />
+</svg>

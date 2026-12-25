@@ -1,0 +1,300 @@
+.board-card {
+	width: 100%;
+	padding: 14px 14px 10px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+}
+
+.board-shell {
+	--clue-size: clamp(28px, 7.2vw, 38px);
+	width: 100%;
+	max-width: 460px;
+	display: grid;
+	grid-template-columns: var(--clue-size) 1fr;
+	grid-template-rows: var(--clue-size) 1fr;
+	gap: 6px;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.clue-corner {
+	width: 100%;
+	height: 100%;
+}
+
+.col-clues {
+	display: grid;
+	grid-template-columns: repeat(var(--grid-size), 1fr);
+	align-items: center;
+	justify-items: center;
+}
+
+.row-clues {
+	display: grid;
+	grid-template-rows: repeat(var(--grid-size), 1fr);
+	align-items: center;
+	justify-items: center;
+}
+
+.clue {
+	position: relative;
+	width: min(100%, 34px);
+	height: min(100%, 34px);
+	display: grid;
+	place-items: center;
+	font-size: clamp(0.75rem, 2.8vw, 0.92rem);
+	font-weight: 700;
+	color: var(--text-primary);
+	font-variant-numeric: tabular-nums;
+}
+
+.clue-ring {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	transform: rotate(-90deg);
+}
+
+.clue-ring-bg {
+	fill: transparent;
+	stroke: #e2e8f0;
+	stroke-width: 3.5;
+	transition:
+		fill var(--dur-fast),
+		stroke var(--dur-fast);
+}
+
+.clue-ring-progress {
+	fill: none;
+	stroke: var(--complete-color);
+	stroke-width: 3.5;
+	stroke-linecap: round;
+	transition: stroke-dashoffset var(--dur-water) var(--ease-out);
+}
+
+.clue-num {
+	position: relative;
+	z-index: 1;
+	line-height: 1;
+}
+
+.clue.clue-complete .clue-ring-bg {
+	fill: var(--complete-bg);
+	stroke: var(--complete-bg);
+}
+
+.clue.clue-complete .clue-num {
+	color: #ffffff;
+}
+
+/* Playfield */
+.playfield {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 1 / 1;
+}
+
+.cells-grid {
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	height: 100%;
+	display: grid;
+	grid-template-columns: repeat(var(--grid-size), 1fr);
+	grid-template-rows: repeat(var(--grid-size), 1fr);
+}
+
+.cell {
+	position: relative;
+	padding: 0;
+	border: none;
+	background: var(--container-cell-bg);
+	overflow: hidden;
+	display: grid;
+	place-items: center;
+	touch-action: manipulation;
+}
+
+/* Slight edge inset matching the SVG outer wall inset (4/100 = 4%) */
+.cell.edge-t::before,
+.cell.edge-b::before {
+	pointer-events: none;
+}
+
+.cell.round-tl {
+	border-top-left-radius: var(--cell-outer-radius);
+}
+.cell.round-tr {
+	border-top-right-radius: var(--cell-outer-radius);
+}
+.cell.round-bl {
+	border-bottom-left-radius: var(--cell-outer-radius);
+}
+.cell.round-br {
+	border-bottom-right-radius: var(--cell-outer-radius);
+}
+
+.cell:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -3px;
+	z-index: 3;
+}
+
+/* Water layer */
+.cell-water {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		180deg,
+		var(--water-fill) 0%,
+		var(--water-fill-deep) 100%
+	);
+	transform: translateY(102%);
+	transition: transform var(--dur-water) var(--ease-out);
+}
+
+.cell.is-water .cell-water {
+	transform: translateY(0%);
+}
+
+.cell.is-water-surface .cell-water::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 4px;
+	background: var(--water-surface);
+	opacity: 0.9;
+}
+
+/* Mark X layer */
+.cell-mark {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	color: var(--mark-color);
+	opacity: 0;
+	transform: scale(0.6);
+	transition:
+		opacity var(--dur-fast),
+		transform var(--dur-fast) var(--ease-out);
+	pointer-events: none;
+}
+
+.cell-mark svg {
+	width: 52%;
+	height: 52%;
+	display: block;
+}
+
+.cell.is-marked .cell-mark {
+	opacity: 0.9;
+	transform: scale(1);
+}
+
+/* Hover preview */
+.cell-preview {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 100ms;
+}
+
+.cell.is-preview-fill .cell-preview {
+	background: var(--water-preview);
+	opacity: 1;
+}
+
+.cell.is-preview-mark .cell-preview {
+	background: rgba(100, 116, 139, 0.14);
+	opacity: 1;
+}
+
+/* SVG container overlay */
+.container-svg {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.container-dividers line {
+	stroke: var(--container-divider);
+	stroke-width: 3.5;
+	stroke-dasharray: 12 10;
+	stroke-linecap: round;
+}
+
+.container-walls path {
+	fill: none;
+	stroke: var(--container-wall);
+	stroke-width: var(--container-wall-width);
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+/* Error flash animations */
+@keyframes mistake-flash-fill {
+	0%,
+	100% {
+		background-color: var(--container-cell-bg);
+	}
+	25%,
+	65% {
+		background-color: #fecaca;
+	}
+}
+
+@keyframes mistake-shake {
+	0%,
+	100% {
+		transform: translateX(0);
+	}
+	20% {
+		transform: translateX(-3px);
+	}
+	45% {
+		transform: translateX(3px);
+	}
+	70% {
+		transform: translateX(-2px);
+	}
+}
+
+.cell.cell-mistake-fill {
+	animation:
+		mistake-flash-fill 480ms ease-out,
+		mistake-shake 360ms ease-out;
+}
+
+.cell.cell-mistake-mark {
+	background-color: var(--mistake-bg);
+	animation: mistake-shake 360ms ease-out;
+}
+
+.cell.cell-mistake-mark .cell-mark {
+	color: var(--mistake-color);
+	opacity: 1;
+	transform: scale(1);
+}
+
+/* Board size badge */
+.board-size-badge {
+	padding: 2px 10px;
+	border: 1px solid var(--border-color);
+	border-radius: var(--radius-pill);
+	background: var(--bg-subtle);
+	font-size: 0.78rem;
+	font-weight: 700;
+	color: var(--accent);
+}
