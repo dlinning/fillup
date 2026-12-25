@@ -146,7 +146,7 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 		</button>
 	`;
 
-	let dailyListHtml = `<p class="empty-note">No daily scores yet. Complete today's 7×7 Daily Puzzle to log your first score.</p>`;
+	let dailyListHtml = `<p class="empty-note">No daily scores yet. Complete today's Daily Puzzle to log your first score.</p>`;
 	if (dailyScores.length > 0) {
 		dailyListHtml = dailyScores.map(renderDailyRow).join("");
 	}

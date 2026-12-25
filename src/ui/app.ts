@@ -761,7 +761,7 @@ export class FillupApp {
 				completedRegionOrder ?? [],
 				regionMistakes ?? {}
 			);
-			const lines = [`Fillup Daily (${dateKey ?? ""}) · 7×7`];
+			const lines = [`Fillup Daily (${dateKey ?? ""})`];
 			if (strip) {
 				lines.push(strip);
 			}
