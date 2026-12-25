@@ -1,17 +1,18 @@
-import type { CellCoord, CellState, Puzzle, RegionData } from "../core/types";
 import { computeLineCounts } from "../core/rules";
+import type { CellCoord, CellState, Puzzle, RegionData } from "../core/types";
 import { icons } from "./icons";
 
 export interface BoardCallbacks {
 	onCellAction: (row: number, col: number, action: "fill" | "mark") => void;
 	getCellState: (row: number, col: number) => CellState | undefined;
+	onNewPuzzle: () => void;
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CELL_SIZE = 100;
 const OUTER_INSET = 4;
 const CORNER_RADIUS = 16;
-const DOUBLE_TAP_MS = 260;
+const DOUBLE_TAP_MS = 200;
 
 interface DragState {
 	pointerId: number;
@@ -270,6 +271,7 @@ export class BoardRenderer {
 	private rowClueUpdaters: Array<(count: number) => void> = [];
 	private colClueUpdaters: Array<(count: number) => void> = [];
 	private waterBodies = new Map<number, { el: SVGGElement; bottomY: number }>();
+	private newPuzzleBtn: HTMLButtonElement | null = null;
 	private svgCounter = 0;
 	private dragState: DragState | null = null;
 	private pendingTap: PendingTap | null = null;
@@ -390,11 +392,17 @@ export class BoardRenderer {
 		gridShell.appendChild(playfield);
 		boardCard.appendChild(gridShell);
 
-		// Subtle size pill below board (echoing mockup.png)
-		const sizeBadge = document.createElement("div");
-		sizeBadge.className = "board-size-badge";
-		sizeBadge.textContent = `${size}×${size}`;
-		boardCard.appendChild(sizeBadge);
+		// Reserved 40px slot below the grid so showing the New button never shifts the board
+		const newSlot = document.createElement("div");
+		newSlot.className = "board-new-slot";
+		const newBtn = document.createElement("button");
+		newBtn.type = "button";
+		newBtn.className = "btn btn-primary board-new-btn";
+		newBtn.innerHTML = `${icons.shuffle}<span>New Puzzle</span>`;
+		newBtn.addEventListener("click", () => this.callbacks.onNewPuzzle());
+		newSlot.appendChild(newBtn);
+		boardCard.appendChild(newSlot);
+		this.newPuzzleBtn = newBtn;
 
 		this.root.replaceChildren(boardCard);
 		// Position initial water levels immediately without bounce animation
@@ -613,6 +621,13 @@ export class BoardRenderer {
 		for (let c = 0; c < size; c++) {
 			this.colClueUpdaters[c]?.(cols[c] ?? 0);
 		}
+	}
+
+	setSolved(solved: boolean): void {
+		if (!this.newPuzzleBtn) return;
+		this.newPuzzleBtn.classList.toggle("is-visible", solved);
+		this.newPuzzleBtn.tabIndex = solved ? 0 : -1;
+		this.newPuzzleBtn.setAttribute("aria-hidden", String(!solved));
 	}
 
 	flashMistake(attempt: "fill" | "mark", cells: CellCoord[]): void {

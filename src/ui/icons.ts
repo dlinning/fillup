@@ -58,4 +58,9 @@ export const icons = {
 		<polyline points="16 6 12 2 8 6" />
 		<line x1="12" y1="2" x2="12" y2="15" />
 	</svg>`,
+	menu: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+		<line x1="4" y1="7" x2="20" y2="7" />
+		<line x1="4" y1="12" x2="20" y2="12" />
+		<line x1="4" y1="17" x2="20" y2="17" />
+	</svg>`,
 };

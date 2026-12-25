@@ -275,9 +275,7 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 
 export interface SettingsModalOptions {
 	settings: GameSettings;
-	canRestart: boolean;
 	onChange: (next: GameSettings) => void;
-	onRestart: () => void;
 	onClearHistory: () => void;
 }
 
@@ -304,9 +302,6 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 			<input type="checkbox" id="opt-automark" ${current.autoMarkCompleted ? "checked" : ""} />
 		</label>
 		<div class="modal-actions">
-			<button type="button" class="btn" id="btn-restart" ${opts.canRestart ? "" : "disabled"}>
-				${icons.reset}<span>Restart Puzzle</span>
-			</button>
 			<button type="button" class="btn btn-danger" id="btn-clear-history">Clear Free-Play History</button>
 		</div>
 	`;
@@ -335,12 +330,6 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 			current.autoMarkCompleted = (e.target as HTMLInputElement).checked;
 			opts.onChange({ ...current });
 		});
-
-	body.querySelector("#btn-restart")?.addEventListener("click", () => {
-		if (!opts.canRestart) return;
-		dialog.close();
-		opts.onRestart();
-	});
 
 	const clearBtn = body.querySelector<HTMLButtonElement>("#btn-clear-history")!;
 	let armed = false;

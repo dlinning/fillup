@@ -3,7 +3,6 @@ import {
 	applyFill,
 	applyMark,
 	createGameSession,
-	resetSession,
 	serializeSession,
 	type GameSession,
 } from "../core/game";
@@ -15,10 +14,12 @@ import {
 	getBestForSeed,
 	loadActiveGame,
 	loadDailyRecord,
+	loadLastMode,
 	loadSettings,
 	recordCompletion,
 	saveActiveGame,
 	saveDailyRecord,
+	saveLastMode,
 	saveSettings,
 } from "../storage/localStore";
 import { BoardRenderer } from "./boardRenderer";
@@ -26,7 +27,6 @@ import { icons } from "./icons";
 import {
 	openHistoryModal,
 	openHowToPlayModal,
-	openSeedModal,
 	openSettingsModal,
 	openVictoryModal,
 } from "./modals";
@@ -43,11 +43,12 @@ export class FillupApp {
 	private toastTimer: number | null = null;
 
 	// DOM refs
-	private dailyBtn!: HTMLButtonElement;
-	private seedBtn!: HTMLButtonElement;
+	private topDailyBtn!: HTMLButtonElement;
+	private menuBtn!: HTMLButtonElement;
+	private menuEl!: HTMLElement;
+	private menuDailyBtn!: HTMLButtonElement;
 	private movesEl!: HTMLElement;
 	private mistakesEl!: HTMLElement;
-	private resetBtn!: HTMLButtonElement;
 	private modeTagEl!: HTMLElement;
 	private toastEl!: HTMLElement;
 
@@ -61,6 +62,7 @@ export class FillupApp {
 		this.renderer = new BoardRenderer(boardMount, {
 			onCellAction: (r, c, action) => this.handleAction(r, c, action),
 			getCellState: (r, c) => this.session.board[r]?.[c],
+			onNewPuzzle: () => this.startRandomFreePlay(this.settings.defaultSize),
 		});
 
 		this.bootstrapInitialPuzzle();
@@ -69,34 +71,50 @@ export class FillupApp {
 	private buildShell(): void {
 		this.root.innerHTML = `
 			<div class="app-shell">
-				<header class="top-bar">
-					<div class="brand">
-						<span class="brand-logo">${icons.logo}</span>
-						<span class="brand-name">Fillup</span>
-					</div>
-					<div class="top-actions">
-						<button type="button" class="chip-btn daily-btn" id="btn-daily" aria-label="Daily Puzzle">
-							${icons.calendar}<span class="daily-label">Daily</span>
-						</button>
-						<button type="button" class="chip-btn seed-btn" id="btn-seed" aria-label="Seed picker"></button>
-						<button type="button" class="icon-btn" id="btn-new" title="New random puzzle" aria-label="New random puzzle">${icons.shuffle}</button>
-						<button type="button" class="icon-btn" id="btn-help" title="How to play" aria-label="How to play">${icons.help}</button>
-						<button type="button" class="icon-btn" id="btn-history" title="History and Daily Scores" aria-label="History and Daily Scores">${icons.history}</button>
-						<button type="button" class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">${icons.settings}</button>
-					</div>
-				</header>
+				<div class="header-card">
+					<header class="top-bar">
+						<div class="brand">
+							<span class="brand-logo">${icons.logo}</span>
+							<span class="brand-name">Fillup</span>
+						</div>
+						<div class="top-actions">
+							<button type="button" class="chip-btn daily-top-btn" id="btn-daily-top" aria-label="Daily Puzzle">
+								${icons.calendar}<span>Daily Puzzle</span>
+							</button>
+							<button type="button" class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">${icons.settings}</button>
+							<div class="menu-wrap">
+								<button type="button" class="icon-btn" id="btn-menu" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu">${icons.menu}</button>
+								<div class="menu-dropdown" id="app-menu" role="menu" hidden>
+									<button type="button" class="menu-item" role="menuitem" id="menu-daily">
+										${icons.calendar}<span>Daily Puzzle</span>
+									</button>
+									<button type="button" class="menu-item" role="menuitem" id="menu-random">
+										${icons.shuffle}<span>Random Puzzle</span>
+									</button>
+									<hr class="menu-divider" />
+									<button type="button" class="menu-item" role="menuitem" id="menu-help">
+										${icons.help}<span>How to Play</span>
+									</button>
+									<button type="button" class="menu-item" role="menuitem" id="menu-history">
+										${icons.history}<span>History</span>
+									</button>
+								</div>
+							</div>
+						</div>
+					</header>
 
-				<section class="hud-bar" aria-label="Game status">
-					<div class="hud-stat">
-						<span class="hud-label">Moves</span>
-						<span class="hud-value" id="hud-moves">0</span>
-					</div>
-					<div class="hud-mode" id="hud-mode">Free Play</div>
-					<div class="hud-stat">
-						<span class="hud-label">Mistakes</span>
-						<span class="hud-value" id="hud-mistakes">0</span>
-					</div>
-				</section>
+					<section class="hud-bar" aria-label="Game status">
+						<div class="hud-stat">
+							<span class="hud-label">Moves</span>
+							<span class="hud-value" id="hud-moves">0</span>
+						</div>
+						<div class="hud-mode" id="hud-mode">Free Play</div>
+						<div class="hud-stat">
+							<span class="hud-label">Mistakes</span>
+							<span class="hud-value" id="hud-mistakes">0</span>
+						</div>
+					</section>
+				</div>
 
 				<main class="board-area" id="board-mount"></main>
 
@@ -109,9 +127,6 @@ export class FillupApp {
 						<span><strong>Drag</strong> Mark X</span>
 					</div>
 					<div class="control-actions">
-						<button type="button" class="btn" id="btn-reset" title="Restart puzzle" aria-label="Restart puzzle">
-							${icons.reset}<span>Reset</span>
-						</button>
 						<button type="button" class="btn" id="btn-new-footer" title="New random puzzle" aria-label="New random puzzle">
 							${icons.shuffle}<span>New</span>
 						</button>
@@ -122,35 +137,64 @@ export class FillupApp {
 			</div>
 		`;
 
-		this.dailyBtn = this.root.querySelector("#btn-daily")!;
-		this.seedBtn = this.root.querySelector("#btn-seed")!;
+		this.topDailyBtn = this.root.querySelector("#btn-daily-top")!;
+		this.menuBtn = this.root.querySelector("#btn-menu")!;
+		this.menuEl = this.root.querySelector("#app-menu")!;
+		this.menuDailyBtn = this.root.querySelector("#menu-daily")!;
 		this.movesEl = this.root.querySelector("#hud-moves")!;
 		this.mistakesEl = this.root.querySelector("#hud-mistakes")!;
-		this.resetBtn = this.root.querySelector("#btn-reset")!;
 		this.modeTagEl = this.root.querySelector("#hud-mode")!;
 		this.toastEl = this.root.querySelector("#toast")!;
 
-		this.dailyBtn.addEventListener("click", () => this.openDaily());
-		this.seedBtn.addEventListener("click", () => {
-			openSeedModal({
-				currentSeed: this.session.puzzle.seed,
-				currentSize: this.settings.defaultSize,
-				onLoadSeed: (seed) => this.loadFreePlaySeed(seed),
-				onRandomSeed: (size) => this.startRandomFreePlay(size),
-				onCopyText: (text, label) => this.copyText(text, label),
-			});
+		this.topDailyBtn.addEventListener("click", () => {
+			this.closeMenu();
+			this.openDaily();
 		});
 
-		const newRandom = () => this.startRandomFreePlay(this.settings.defaultSize);
-		this.root.querySelector("#btn-new")?.addEventListener("click", newRandom);
+		this.menuBtn.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this.toggleMenu();
+		});
+
+		document.addEventListener("click", (e) => {
+			if (
+				!this.menuEl.hidden &&
+				!this.menuEl.contains(e.target as Node) &&
+				e.target !== this.menuBtn
+			) {
+				this.closeMenu();
+			}
+		});
+
+		document.addEventListener("keydown", (e) => {
+			if (e.key === "Escape" && !this.menuEl.hidden) {
+				this.closeMenu();
+				this.menuBtn.focus();
+			}
+		});
+
+		this.menuDailyBtn.addEventListener("click", () => {
+			this.closeMenu();
+			this.openDaily();
+		});
+
+		const newRandom = () => {
+			this.closeMenu();
+			this.startRandomFreePlay(this.settings.defaultSize);
+		};
+		this.root
+			.querySelector("#menu-random")
+			?.addEventListener("click", newRandom);
 		this.root
 			.querySelector("#btn-new-footer")
 			?.addEventListener("click", newRandom);
 
-		this.root
-			.querySelector("#btn-help")
-			?.addEventListener("click", () => openHowToPlayModal());
-		this.root.querySelector("#btn-history")?.addEventListener("click", () => {
+		this.root.querySelector("#menu-help")?.addEventListener("click", () => {
+			this.closeMenu();
+			openHowToPlayModal();
+		});
+		this.root.querySelector("#menu-history")?.addEventListener("click", () => {
+			this.closeMenu();
 			this.dailyInfo = getDailyPuzzleInfo();
 			openHistoryModal({
 				todayKey: this.dailyInfo.dateKey,
@@ -158,22 +202,34 @@ export class FillupApp {
 			});
 		});
 		this.root.querySelector("#btn-settings")?.addEventListener("click", () => {
+			this.closeMenu();
 			openSettingsModal({
 				settings: this.settings,
-				canRestart: this.mode === "free",
 				onChange: (next) => {
 					this.settings = next;
 					saveSettings(next);
 				},
-				onRestart: () => this.restartCurrent(),
 				onClearHistory: () => {
 					clearHistory();
 					this.showToast("Free-play history cleared");
 				},
 			});
 		});
+	}
 
-		this.resetBtn.addEventListener("click", () => this.restartCurrent());
+	private toggleMenu(): void {
+		if (this.menuEl.hidden) {
+			this.updateDailyMenuState();
+			this.menuEl.hidden = false;
+			this.menuBtn.setAttribute("aria-expanded", "true");
+		} else {
+			this.closeMenu();
+		}
+	}
+
+	private closeMenu(): void {
+		this.menuEl.hidden = true;
+		this.menuBtn.setAttribute("aria-expanded", "false");
 	}
 
 	private bootstrapInitialPuzzle(): void {
@@ -186,6 +242,23 @@ export class FillupApp {
 				return;
 			} catch {
 				this.showToast("Invalid seed in URL — starting a random puzzle");
+			}
+		}
+
+		if (loadLastMode() === "daily") {
+			this.dailyInfo = getDailyPuzzleInfo();
+			const existing = loadDailyRecord(this.dailyInfo.dateKey);
+			if (existing) {
+				const puzzle = generatePuzzle(this.dailyInfo.seed);
+				this.mode = "daily";
+				this.session = createGameSession(puzzle, {
+					board: existing.board,
+					moves: existing.moves,
+					mistakes: existing.mistakes,
+				});
+				this.syncUrlSeed(null);
+				this.renderAll();
+				return;
 			}
 		}
 
@@ -236,6 +309,7 @@ export class FillupApp {
 
 		const puzzle = generatePuzzle(this.dailyInfo.seed);
 		this.mode = "daily";
+		saveLastMode("daily");
 		this.session = createGameSession(
 			puzzle,
 			existing
@@ -260,6 +334,7 @@ export class FillupApp {
 	private loadFreePlaySeed(seed: string): void {
 		const puzzle = generatePuzzle(seed);
 		this.mode = "free";
+		saveLastMode("free");
 		const saved = loadActiveGame();
 		this.session = createGameSession(
 			puzzle,
@@ -267,16 +342,6 @@ export class FillupApp {
 		);
 		this.persistCurrent();
 		this.syncUrlSeed(puzzle.seed);
-		this.renderAll();
-	}
-
-	private restartCurrent(): void {
-		if (this.mode === "daily") {
-			this.showToast("Daily Puzzle allows one attempt per day");
-			return;
-		}
-		resetSession(this.session);
-		this.persistCurrent();
 		this.renderAll();
 	}
 
@@ -308,6 +373,7 @@ export class FillupApp {
 		this.persistCurrent();
 
 		if (this.session.solved) {
+			this.renderer.setSolved(true);
 			this.handleVictory();
 		}
 	}
@@ -336,7 +402,7 @@ export class FillupApp {
 				isDaily: true,
 				dateKey: this.dailyInfo.dateKey,
 			});
-			this.updateDailyButton();
+			this.updateDailyMenuState();
 		} else {
 			recordCompletion({
 				seed: puzzle.seed,
@@ -396,24 +462,24 @@ export class FillupApp {
 
 	private renderAll(): void {
 		this.renderer.renderPuzzle(this.session.puzzle, this.session.board);
-		this.seedBtn.textContent = this.session.puzzle.seed;
+		this.renderer.setSolved(this.session.solved);
 		this.modeTagEl.textContent =
 			this.mode === "daily" ? `Daily · ${this.dailyInfo.dateKey}` : "Free Play";
 		this.modeTagEl.classList.toggle("is-daily", this.mode === "daily");
-		this.resetBtn.disabled = this.mode === "daily";
-		this.updateDailyButton();
+		this.updateDailyMenuState();
 		this.updateHud();
 	}
 
-	private updateDailyButton(): void {
+	private updateDailyMenuState(): void {
 		this.dailyInfo = getDailyPuzzleInfo();
 		const daily = loadDailyRecord(this.dailyInfo.dateKey);
 		const completed = daily?.status === "completed";
-		this.dailyBtn.classList.toggle("is-done", completed);
-		this.dailyBtn.classList.toggle("is-active", this.mode === "daily");
-		this.dailyBtn.innerHTML = completed
-			? `${icons.check}<span>Daily</span>`
-			: `${icons.calendar}<span>Daily</span>`;
+		this.topDailyBtn.hidden = completed;
+		this.topDailyBtn.classList.toggle("is-active", this.mode === "daily");
+		this.menuDailyBtn.disabled = completed;
+		this.menuDailyBtn.innerHTML = completed
+			? `${icons.check}<span>Daily Puzzle</span>`
+			: `${icons.calendar}<span>Daily Puzzle</span>`;
 	}
 
 	private updateHud(): void {

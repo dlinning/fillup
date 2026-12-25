@@ -12,7 +12,27 @@ const STORAGE_KEYS = {
 	active: "fillup:v1:active",
 	daily: "fillup:v1:daily",
 	settings: "fillup:v1:settings",
+	lastMode: "fillup:v1:lastMode",
 } as const;
+
+export type LastPlayMode = "free" | "daily";
+
+export function loadLastMode(): LastPlayMode {
+	try {
+		const raw = window.localStorage.getItem(STORAGE_KEYS.lastMode);
+		return raw === "daily" ? "daily" : "free";
+	} catch {
+		return "free";
+	}
+}
+
+export function saveLastMode(mode: LastPlayMode): void {
+	try {
+		window.localStorage.setItem(STORAGE_KEYS.lastMode, mode);
+	} catch {
+		// ignore
+	}
+}
 
 const MAX_HISTORY_ENTRIES = 500;
 
