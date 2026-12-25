@@ -56,4 +56,21 @@ describe("puzzle generator", () => {
 			}
 		}
 	});
+
+	it("keeps zero-clue rows and columns rare across all grid sizes", () => {
+		const sampleSize = 30;
+		for (const size of GRID_SIZES) {
+			let totalZeros = 0;
+			for (let i = 0; i < sampleSize; i++) {
+				const code = `Z${i.toString(36).toUpperCase().padStart(5, "0")}`;
+				const puzzle = generatePuzzle(`${size}-${code}`);
+				const zeros =
+					puzzle.rowClues.filter((v) => v === 0).length +
+					puzzle.colClues.filter((v) => v === 0).length;
+				expect(zeros).toBeLessThanOrEqual(1);
+				totalZeros += zeros;
+			}
+			expect(totalZeros / sampleSize).toBeLessThan(0.25);
+		}
+	});
 });

@@ -228,6 +228,21 @@ function generateRegionGrid(size: number, rng: () => number): number[][] {
 	return grid;
 }
 
+function countZeroClues(rowClues: number[], colClues: number[]): number {
+	let zeros = 0;
+	for (const v of rowClues) {
+		if (v === 0) {
+			zeros++;
+		}
+	}
+	for (const v of colClues) {
+		if (v === 0) {
+			zeros++;
+		}
+	}
+	return zeros;
+}
+
 function isInterestingClueDistribution(
 	size: number,
 	rowClues: number[],
@@ -237,6 +252,10 @@ function isInterestingClueDistribution(
 	const filled = rowClues.reduce((sum, v) => sum + v, 0);
 	const ratio = filled / totalCells;
 	if (ratio < 0.3 || ratio > 0.72) {
+		return false;
+	}
+
+	if (countZeroClues(rowClues, colClues) > 1) {
 		return false;
 	}
 
@@ -261,11 +280,15 @@ function sampleLevels(regions: RegionData[], rng: () => number): number[] {
 	});
 }
 
-function candidateRank(puzzle: Puzzle): number {
+function candidateRank(puzzle: Puzzle, isInteresting: boolean): number {
 	let rank = 0;
 	if (puzzle.isUnique) {
 		rank += 100;
 	}
+	if (isInteresting) {
+		rank += 40;
+	}
+	rank -= Math.min(4, countZeroClues(puzzle.rowClues, puzzle.colClues)) * 12;
 	if (puzzle.difficulty.propagationSolved) {
 		rank += 30;
 	}
@@ -288,7 +311,7 @@ export function generatePuzzle(rawSeed: string): Puzzle {
 	}
 
 	let best: Puzzle | null = null;
-	let bestRank = -1;
+	let bestRank = -Infinity;
 
 	for (let layoutAttempt = 0; layoutAttempt < maxLayouts; layoutAttempt++) {
 		const regionGrid = generateRegionGrid(size, rng);
@@ -301,14 +324,17 @@ export function generatePuzzle(rawSeed: string): Puzzle {
 			const levels = sampleLevels(regions, rng);
 			const solution = buildSolutionFromLevels(size, regions, levels);
 			const { rowClues, colClues } = computeCluesFromSolution(solution);
+			const isInteresting = isInterestingClueDistribution(
+				size,
+				rowClues,
+				colClues
+			);
 
-			if (
-				!isInterestingClueDistribution(size, rowClues, colClues) &&
-				best !== null
-			) {
+			if (!isInteresting && best !== null) {
 				continue;
 			}
 
+			const zeroClues = countZeroClues(rowClues, colClues);
 			const solveResult = solveAquarium(regions, rowClues, colClues, {
 				limit: 2,
 			});
@@ -326,17 +352,27 @@ export function generatePuzzle(rawSeed: string): Puzzle {
 				difficulty: solveResult.difficulty,
 			};
 
-			const rank = candidateRank(candidate);
+			const rank = candidateRank(candidate, isInteresting);
 			if (rank > bestRank) {
 				best = candidate;
 				bestRank = rank;
 			}
 
-			// Stop early once we find a unique, clean puzzle
-			if (candidate.isUnique && candidate.difficulty.propagationSolved) {
+			// Stop early once we find a unique, clean puzzle with no zero clues
+			if (
+				isInteresting &&
+				zeroClues === 0 &&
+				candidate.isUnique &&
+				candidate.difficulty.propagationSolved
+			) {
 				return candidate;
 			}
-			if (candidate.isUnique && layoutAttempt >= 1) {
+			if (
+				isInteresting &&
+				zeroClues <= 1 &&
+				candidate.isUnique &&
+				layoutAttempt >= 1
+			) {
 				return candidate;
 			}
 		}
