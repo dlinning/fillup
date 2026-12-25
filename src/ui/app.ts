@@ -1,5 +1,4 @@
 import { getDailyPuzzleInfo, type DailyPuzzleInfo } from "../core/daily";
-import { getLevelPuzzleInfo } from "../core/levels";
 import {
 	applyFill,
 	applyMark,
@@ -9,6 +8,7 @@ import {
 	type GameSession,
 } from "../core/game";
 import { generatePuzzle } from "../core/generator";
+import { getLevelPuzzleInfo } from "../core/levels";
 import { generateRandomSeed, parseSeedInput } from "../core/prng";
 import {
 	CELL_STATE_IDS,
@@ -62,6 +62,7 @@ export class FillupApp {
 	private toastTimer: number | null = null;
 	private deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 	private isInstalled = false;
+	private isTouchDevice = false;
 
 	// DOM refs
 	private topDailyBtn!: HTMLButtonElement;
@@ -69,7 +70,6 @@ export class FillupApp {
 	private menuEl!: HTMLElement;
 	private menuDailyBtn!: HTMLButtonElement;
 	private menuNextLevelBtn!: HTMLButtonElement;
-	private footerActionBtn!: HTMLButtonElement;
 	private menuInstallDivider!: HTMLHRElement;
 	private menuInstallEl!: HTMLElement;
 	private movesEl!: HTMLElement;
@@ -84,6 +84,8 @@ export class FillupApp {
 		this.activeLevelNumber = this.currentLevel;
 		this.applyTheme();
 		this.dailyInfo = getDailyPuzzleInfo();
+
+		this.isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 
 		this.buildShell();
 		const boardMount = this.root.querySelector<HTMLElement>("#board-mount")!;
@@ -123,13 +125,15 @@ export class FillupApp {
 	}
 
 	private buildShell(): void {
+		let inputType = this.isTouchDevice ? "Tap" : "Click";
+
 		this.root.innerHTML = `
 			<div class="app-shell">
 				<div class="header-card">
 					<header class="top-bar">
 						<div class="brand">
 							<span class="brand-logo">${icons.logo}</span>
-							<span class="brand-name">Fillup</span>
+							<span class="brand-name">FillUp</span>
 						</div>
 						<div class="top-actions">
 							<button type="button" class="chip-btn daily-top-btn" id="btn-daily-top" aria-label="Daily Puzzle">
@@ -183,16 +187,11 @@ export class FillupApp {
 
 				<footer class="control-bar">
 					<div class="control-hint" aria-label="Controls">
-						<span><strong>Tap/Click</strong> X</span>
+						<span class="control-hint-item"><strong>${inputType}</strong> <span class="hint-icons" role="img" aria-label="X">${icons.markX}</span></span>
 						<span aria-hidden="true">·</span>
-						<span><strong>Double</strong> Fill</span>
+						<span class="control-hint-item"><strong>Double ${inputType}</strong> Fill Up</span>
 						<span aria-hidden="true">·</span>
-						<span><strong>Drag</strong> Mark X</span>
-					</div>
-					<div class="control-actions">
-						<button type="button" class="btn" id="btn-new-footer" title="Next level" aria-label="Next level">
-							${icons.arrowRight}<span>Next Level</span>
-						</button>
+						<span class="control-hint-item"><strong>${inputType} and Drag</strong> <span class="hint-icons" role="img" aria-label="Multiple X marks">${icons.markX}${icons.markX}${icons.markX}</span></span>
 					</div>
 				</footer>
 
@@ -205,7 +204,6 @@ export class FillupApp {
 		this.menuEl = this.root.querySelector("#app-menu")!;
 		this.menuDailyBtn = this.root.querySelector("#menu-daily")!;
 		this.menuNextLevelBtn = this.root.querySelector("#menu-next-level")!;
-		this.footerActionBtn = this.root.querySelector("#btn-new-footer")!;
 		this.menuInstallDivider = this.root.querySelector("#menu-install-divider")!;
 		this.menuInstallEl = this.root.querySelector("#menu-install")!;
 		this.movesEl = this.root.querySelector("#hud-moves")!;
@@ -258,14 +256,6 @@ export class FillupApp {
 				initialSize: this.settings.defaultSize,
 				onStart: (size) => this.requestNewRandomPuzzle(size),
 			});
-		});
-
-		this.footerActionBtn.addEventListener("click", () => {
-			if (this.mode === "random") {
-				this.requestNewRandomPuzzle(this.settings.defaultSize);
-			} else {
-				this.requestNextLevel();
-			}
 		});
 
 		this.root.querySelector("#menu-help")?.addEventListener("click", () => {
@@ -400,7 +390,7 @@ export class FillupApp {
 					}
 					return;
 				}
-				this.showToast("Use your browser's menu to install Fillup");
+				this.showToast("Use your browser's menu to install FillUp");
 			});
 	}
 
@@ -768,35 +758,17 @@ export class FillupApp {
 		}
 		this.modeTagEl.textContent = modeText;
 		this.modeTagEl.classList.toggle("is-daily", this.mode === "daily");
-		this.updateFooterAction();
+		this.updateNextLevelState();
 		this.updateDailyMenuState();
 		this.updateHud();
-	}
-
-	private updateFooterAction(): void {
-		if (this.mode === "random") {
-			this.footerActionBtn.innerHTML = `${icons.shuffle}<span>New</span>`;
-			this.footerActionBtn.title = "New random puzzle";
-			this.footerActionBtn.setAttribute("aria-label", "New random puzzle");
-			this.footerActionBtn.disabled = false;
-		} else {
-			this.footerActionBtn.innerHTML = `${icons.arrowRight}<span>Next Level</span>`;
-			this.footerActionBtn.title = "Next level";
-			this.footerActionBtn.setAttribute("aria-label", "Next level");
-		}
-		this.updateNextLevelState();
 	}
 
 	private updateNextLevelState(): void {
 		const locked = this.mode === "levels" && !this.session.solved;
 		this.menuNextLevelBtn.disabled = locked;
-		if (this.mode !== "random") {
-			this.footerActionBtn.disabled = locked;
-		}
 		if (locked) {
 			const msg = `Complete Level ${this.activeLevelNumber} to unlock Level ${this.activeLevelNumber + 1}`;
 			this.menuNextLevelBtn.title = msg;
-			this.footerActionBtn.title = msg;
 		} else {
 			this.menuNextLevelBtn.title = "";
 		}

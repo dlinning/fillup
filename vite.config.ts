@@ -9,8 +9,8 @@ export default defineConfig({
 			includeAssets: ["icon.svg", "icon-192.png", "icon-512.png"],
 			manifest: {
 				id: "./",
-				name: "Fillup - Water Nonogram Puzzle",
-				short_name: "Fillup",
+				name: "FillUp - Water Nonogram Puzzle",
+				short_name: "FillUp",
 				description:
 					"Minimalist daily and infinite seed-based Aquarium water-level logic puzzles.",
 				start_url: "./",
