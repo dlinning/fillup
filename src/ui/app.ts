@@ -30,9 +30,9 @@ import {
 	loadSettings,
 	markHowToPlaySeen,
 	recordCompletion,
+	recordLevelCompletionProof,
 	saveActiveGame,
 	saveActiveLevel,
-	saveCurrentLevel,
 	saveDailyRecord,
 	saveLastMode,
 	saveSettings,
@@ -71,6 +71,7 @@ export class FillupApp {
 	private menuBtn!: HTMLButtonElement;
 	private menuEl!: HTMLElement;
 	private menuDailyBtn!: HTMLButtonElement;
+	private menuNextLevelBtn!: HTMLButtonElement;
 	private footerActionBtn!: HTMLButtonElement;
 	private menuInstallDivider!: HTMLHRElement;
 	private menuInstallEl!: HTMLElement;
@@ -209,6 +210,7 @@ export class FillupApp {
 		this.menuBtn = this.root.querySelector("#btn-menu")!;
 		this.menuEl = this.root.querySelector("#app-menu")!;
 		this.menuDailyBtn = this.root.querySelector("#menu-daily")!;
+		this.menuNextLevelBtn = this.root.querySelector("#menu-next-level")!;
 		this.footerActionBtn = this.root.querySelector("#btn-new-footer")!;
 		this.menuInstallDivider = this.root.querySelector("#menu-install-divider")!;
 		this.menuInstallEl = this.root.querySelector("#menu-install")!;
@@ -251,12 +253,10 @@ export class FillupApp {
 			this.openDaily();
 		});
 
-		this.root
-			.querySelector("#menu-next-level")
-			?.addEventListener("click", () => {
-				this.closeMenu();
-				this.requestNextLevel();
-			});
+		this.menuNextLevelBtn.addEventListener("click", () => {
+			this.closeMenu();
+			this.requestNextLevel();
+		});
 
 		this.root.querySelector("#menu-random")?.addEventListener("click", () => {
 			this.closeMenu();
@@ -366,6 +366,7 @@ export class FillupApp {
 	private toggleMenu(): void {
 		if (this.menuEl.hidden) {
 			this.updateDailyMenuState();
+			this.updateNextLevelState();
 			this.updateInstallMenuState();
 			this.menuEl.hidden = false;
 			this.menuBtn.setAttribute("aria-expanded", "true");
@@ -510,26 +511,13 @@ export class FillupApp {
 			this.openLevel(this.currentLevel);
 			return;
 		}
-		if (this.session.solved || !this.isSessionInProgress()) {
-			const nextLevel = this.session.solved
-				? Math.max(this.currentLevel, this.activeLevelNumber + 1)
-				: this.activeLevelNumber + 1;
-			this.currentLevel = nextLevel;
-			saveCurrentLevel(this.currentLevel);
-			this.openLevel(this.currentLevel);
+		if (!this.session.solved) {
+			this.showToast(
+				`Complete Level ${this.activeLevelNumber} to unlock the next level`
+			);
 			return;
 		}
-		const targetLevel = this.activeLevelNumber + 1;
-		openConfirmNewPuzzleModal({
-			title: `Skip to Level ${targetLevel}?`,
-			message: `You haven't finished Level ${this.activeLevelNumber} yet.`,
-			confirmLabel: `Level ${targetLevel}`,
-			onConfirm: () => {
-				this.currentLevel = targetLevel;
-				saveCurrentLevel(this.currentLevel);
-				this.openLevel(this.currentLevel);
-			},
-		});
+		this.openLevel(this.currentLevel);
 	}
 
 	private openDaily(): void {
@@ -714,12 +702,14 @@ export class FillupApp {
 				mode: "levels",
 				level: this.activeLevelNumber,
 			});
-			this.currentLevel = Math.max(
-				this.currentLevel,
-				this.activeLevelNumber + 1
-			);
-			saveCurrentLevel(this.currentLevel);
+			this.currentLevel = recordLevelCompletionProof({
+				level: this.activeLevelNumber,
+				seed: puzzle.seed,
+				moves,
+				mistakes,
+			});
 			clearActiveLevel();
+			this.updateNextLevelState();
 		} else {
 			recordCompletion({
 				seed: puzzle.seed,
@@ -836,10 +826,27 @@ export class FillupApp {
 			this.footerActionBtn.innerHTML = `${icons.shuffle}<span>New</span>`;
 			this.footerActionBtn.title = "New random puzzle";
 			this.footerActionBtn.setAttribute("aria-label", "New random puzzle");
+			this.footerActionBtn.disabled = false;
 		} else {
 			this.footerActionBtn.innerHTML = `${icons.arrowRight}<span>Next Level</span>`;
 			this.footerActionBtn.title = "Next level";
 			this.footerActionBtn.setAttribute("aria-label", "Next level");
+		}
+		this.updateNextLevelState();
+	}
+
+	private updateNextLevelState(): void {
+		const locked = this.mode === "levels" && !this.session.solved;
+		this.menuNextLevelBtn.disabled = locked;
+		if (this.mode !== "random") {
+			this.footerActionBtn.disabled = locked;
+		}
+		if (locked) {
+			const msg = `Complete Level ${this.activeLevelNumber} to unlock Level ${this.activeLevelNumber + 1}`;
+			this.menuNextLevelBtn.title = msg;
+			this.footerActionBtn.title = msg;
+		} else {
+			this.menuNextLevelBtn.title = "";
 		}
 	}
 

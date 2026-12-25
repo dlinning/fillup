@@ -1,3 +1,10 @@
+import {
+	appendLevelCompletion,
+	createEmptyLevelChain,
+	getCurrentLevelFromChain,
+	verifyLevelProofChain,
+	type LevelProofChain,
+} from "../core/levelProof";
 import { isValidGridSize } from "../core/prng";
 import {
 	DEFAULT_GRID_SIZE,
@@ -13,7 +20,7 @@ const STORAGE_KEYS = {
 	history: "fillup:v1:history",
 	active: "fillup:v1:active",
 	activeLevel: "fillup:v1:activeLevel",
-	currentLevel: "fillup:v1:currentLevel",
+	levelChain: "fillup:v1:levelChain",
 	daily: "fillup:v1:daily",
 	settings: "fillup:v1:settings",
 	lastMode: "fillup:v1:lastMode",
@@ -58,28 +65,28 @@ export function saveLastMode(mode: LastPlayMode): void {
 	}
 }
 
-export function loadCurrentLevel(): number {
-	try {
-		const raw = window.localStorage.getItem(STORAGE_KEYS.currentLevel);
-		const parsed = raw ? Number.parseInt(raw, 10) : NaN;
-		if (Number.isInteger(parsed) && parsed >= 1) {
-			return parsed;
-		}
-		return 1;
-	} catch {
-		return 1;
+export function loadLevelProofChain(): LevelProofChain {
+	const raw = readJson<unknown>(STORAGE_KEYS.levelChain, null);
+	if (!raw) {
+		return createEmptyLevelChain();
 	}
+	return verifyLevelProofChain(raw);
 }
 
-export function saveCurrentLevel(level: number): void {
-	if (!Number.isInteger(level) || level < 1) {
-		return;
-	}
-	try {
-		window.localStorage.setItem(STORAGE_KEYS.currentLevel, String(level));
-	} catch {
-		// ignore
-	}
+export function loadCurrentLevel(): number {
+	return getCurrentLevelFromChain(loadLevelProofChain());
+}
+
+export function recordLevelCompletionProof(completion: {
+	level: number;
+	seed: string;
+	moves: number;
+	mistakes: number;
+}): number {
+	const currentChain = loadLevelProofChain();
+	const nextChain = appendLevelCompletion(currentChain, completion);
+	writeJson(STORAGE_KEYS.levelChain, nextChain);
+	return getCurrentLevelFromChain(nextChain);
 }
 
 const MAX_HISTORY_ENTRIES = 500;
