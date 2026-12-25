@@ -32,7 +32,9 @@ function findRegionAt(
 	col: number
 ): RegionData | undefined {
 	const id = puzzle.regionGrid[row]?.[col];
-	if (id === undefined) return undefined;
+	if (id === undefined) {
+		return undefined;
+	}
 	return puzzle.regions.find((r) => r.id === id);
 }
 
@@ -45,11 +47,14 @@ export function createGameSession(
 		saved.board.length === puzzle.size &&
 		saved.board.every((row) => row.length === puzzle.size);
 
-	const board = isValidSaved
-		? cloneBoard(saved.board)
-		: createEmptyBoard(puzzle.size);
-	const moves = isValidSaved ? saved.moves : 0;
-	const mistakes = isValidSaved ? saved.mistakes : 0;
+	let board = createEmptyBoard(puzzle.size);
+	let moves = 0;
+	let mistakes = 0;
+	if (isValidSaved) {
+		board = cloneBoard(saved.board);
+		moves = saved.moves;
+		mistakes = saved.mistakes;
+	}
 
 	return {
 		puzzle,
@@ -76,18 +81,26 @@ export function applyFill(
 	col: number,
 	options: ActionOptions = {}
 ): ActionResult {
-	if (session.solved) return { kind: "noop" };
+	if (session.solved) {
+		return { kind: "noop" };
+	}
 	const current = session.board[row]?.[col];
-	if (!current || current === "water") return { kind: "noop" };
+	if (!current || current === "water") {
+		return { kind: "noop" };
+	}
 
 	const region = findRegionAt(session.puzzle, row, col);
-	if (!region) return { kind: "noop" };
+	if (!region) {
+		return { kind: "noop" };
+	}
 
 	const targetCells = getCellsAtOrBelowRow(region, row);
 	const cellsToFill = targetCells.filter(
 		(cell) => session.board[cell.row]?.[cell.col] !== "water"
 	);
-	if (cellsToFill.length === 0) return { kind: "noop" };
+	if (cellsToFill.length === 0) {
+		return { kind: "noop" };
+	}
 
 	let isInvalid = false;
 	if (session.puzzle.isUnique) {
@@ -98,7 +111,9 @@ export function applyFill(
 		const testBoard = cloneBoard(session.board);
 		for (const cell of cellsToFill) {
 			const targetRow = testBoard[cell.row];
-			if (targetRow) targetRow[cell.col] = "water";
+			if (targetRow) {
+				targetRow[cell.col] = "water";
+			}
 		}
 		isInvalid = !hasConsistentSolution(
 			session.puzzle.regions,
@@ -120,21 +135,25 @@ export function applyFill(
 
 	for (const cell of cellsToFill) {
 		const targetRow = session.board[cell.row];
-		if (targetRow) targetRow[cell.col] = "water";
+		if (targetRow) {
+			targetRow[cell.col] = "water";
+		}
 	}
 	session.moves += 1;
 
-	const autoMarked =
-		options.autoMarkCompleted === false
-			? []
-			: getAutoMarkCells(
-					session.board,
-					session.puzzle.rowClues,
-					session.puzzle.colClues
-				);
+	let autoMarked = getAutoMarkCells(
+		session.board,
+		session.puzzle.rowClues,
+		session.puzzle.colClues
+	);
+	if (options.autoMarkCompleted === false) {
+		autoMarked = [];
+	}
 	for (const cell of autoMarked) {
 		const targetRow = session.board[cell.row];
-		if (targetRow) targetRow[cell.col] = "marked";
+		if (targetRow) {
+			targetRow[cell.col] = "marked";
+		}
 	}
 
 	session.solved = isBoardSolved(session.board, session.puzzle);
@@ -152,13 +171,19 @@ export function applyMark(
 	row: number,
 	col: number
 ): ActionResult {
-	if (session.solved) return { kind: "noop" };
+	if (session.solved) {
+		return { kind: "noop" };
+	}
 	const current = session.board[row]?.[col];
-	if (!current || current === "water") return { kind: "noop" };
+	if (!current || current === "water") {
+		return { kind: "noop" };
+	}
 
 	if (current === "marked") {
 		const targetRow = session.board[row];
-		if (targetRow) targetRow[col] = "unknown";
+		if (targetRow) {
+			targetRow[col] = "unknown";
+		}
 		return { kind: "marked", cell: { row, col }, value: false };
 	}
 
@@ -168,7 +193,9 @@ export function applyMark(
 	} else {
 		const testBoard = cloneBoard(session.board);
 		const targetRow = testBoard[row];
-		if (targetRow) targetRow[col] = "marked";
+		if (targetRow) {
+			targetRow[col] = "marked";
+		}
 		isInvalid = !hasConsistentSolution(
 			session.puzzle.regions,
 			session.puzzle.rowClues,
@@ -188,7 +215,9 @@ export function applyMark(
 	}
 
 	const targetRow = session.board[row];
-	if (targetRow) targetRow[col] = "marked";
+	if (targetRow) {
+		targetRow[col] = "marked";
+	}
 	session.moves += 1;
 
 	return { kind: "marked", cell: { row, col }, value: true };

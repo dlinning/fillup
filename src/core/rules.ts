@@ -51,10 +51,14 @@ export function buildRegions(regionGrid: number[][]): RegionData[] {
 }
 
 export function isRegionConnected(region: RegionData): boolean {
-	if (region.cells.length <= 1) return true;
+	if (region.cells.length <= 1) {
+		return true;
+	}
 	const cellSet = new Set(region.cells.map((c) => `${c.row},${c.col}`));
 	const start = region.cells[0];
-	if (!start) return true;
+	if (!start) {
+		return true;
+	}
 
 	const queue: CellCoord[] = [start];
 	const visited = new Set<string>([`${start.row},${start.col}`]);
@@ -67,7 +71,9 @@ export function isRegionConnected(region: RegionData): boolean {
 
 	while (queue.length > 0) {
 		const cur = queue.pop();
-		if (!cur) continue;
+		if (!cur) {
+			continue;
+		}
 		for (const [dr, dc] of dirs) {
 			const key = `${cur.row + dr},${cur.col + dc}`;
 			if (cellSet.has(key) && !visited.has(key)) {
@@ -112,7 +118,9 @@ export function computeLineCounts(
 
 	for (let r = 0; r < size; r++) {
 		const row = board[r];
-		if (!row) continue;
+		if (!row) {
+			continue;
+		}
 		for (let c = 0; c < size; c++) {
 			if (row[c] === "water") {
 				rows[r] = (rows[r] ?? 0) + 1;
@@ -135,7 +143,9 @@ export function getAutoMarkCells(
 	const seen = new Set<string>();
 
 	for (let r = 0; r < size; r++) {
-		if ((rowCounts[r] ?? 0) !== (rowClues[r] ?? -1)) continue;
+		if ((rowCounts[r] ?? 0) !== (rowClues[r] ?? -1)) {
+			continue;
+		}
 		for (let c = 0; c < size; c++) {
 			if (board[r]?.[c] === "unknown") {
 				const key = `${r},${c}`;
@@ -148,7 +158,9 @@ export function getAutoMarkCells(
 	}
 
 	for (let c = 0; c < size; c++) {
-		if ((colCounts[c] ?? 0) !== (colClues[c] ?? -1)) continue;
+		if ((colCounts[c] ?? 0) !== (colClues[c] ?? -1)) {
+			continue;
+		}
 		for (let r = 0; r < size; r++) {
 			if (board[r]?.[c] === "unknown") {
 				const key = `${r},${c}`;
@@ -173,10 +185,14 @@ export function isValidCompletedBoard(
 	const { rows, cols } = computeLineCounts(board, size);
 
 	for (let r = 0; r < size; r++) {
-		if ((rows[r] ?? 0) !== (rowClues[r] ?? -1)) return false;
+		if ((rows[r] ?? 0) !== (rowClues[r] ?? -1)) {
+			return false;
+		}
 	}
 	for (let c = 0; c < size; c++) {
-		if ((cols[c] ?? 0) !== (colClues[c] ?? -1)) return false;
+		if ((cols[c] ?? 0) !== (colClues[c] ?? -1)) {
+			return false;
+		}
 	}
 
 	// Verify horizontal water-level physics for every container
@@ -210,7 +226,9 @@ export function isBoardSolved(board: CellState[][], puzzle: Puzzle): boolean {
 			for (let c = 0; c < puzzle.size; c++) {
 				const shouldBeWater = puzzle.solution[r]?.[c] === true;
 				const isWater = board[r]?.[c] === "water";
-				if (shouldBeWater !== isWater) return false;
+				if (shouldBeWater !== isWater) {
+					return false;
+				}
 			}
 		}
 		return true;
@@ -235,12 +253,16 @@ export function buildSolutionFromLevels(
 	for (let i = 0; i < regions.length; i++) {
 		const region = regions[i];
 		const level = levels[i] ?? 0;
-		if (!region || level <= 0) continue;
+		if (!region || level <= 0) {
+			continue;
+		}
 		const h = region.rows.length;
 		const startRowIdx = h - level;
 		for (let ri = startRowIdx; ri < h; ri++) {
 			const r = region.rows[ri];
-			if (r === undefined) continue;
+			if (r === undefined) {
+				continue;
+			}
 			const rowCells = region.cellsByRow.get(r) ?? [];
 			for (const cell of rowCells) {
 				const targetRow = grid[cell.row];
@@ -263,7 +285,9 @@ export function computeCluesFromSolution(solution: boolean[][]): {
 
 	for (let r = 0; r < size; r++) {
 		const row = solution[r];
-		if (!row) continue;
+		if (!row) {
+			continue;
+		}
 		for (let c = 0; c < size; c++) {
 			if (row[c]) {
 				rowClues[r] = (rowClues[r] ?? 0) + 1;

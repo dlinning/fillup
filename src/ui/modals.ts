@@ -34,7 +34,9 @@ function createDialog(
 	const closeBtn = dialog.querySelector<HTMLButtonElement>(".modal-close")!;
 	closeBtn.addEventListener("click", () => dialog.close());
 	dialog.addEventListener("click", (e) => {
-		if (e.target === dialog) dialog.close();
+		if (e.target === dialog) {
+			dialog.close();
+		}
 	});
 	dialog.addEventListener("close", () => dialog.remove());
 
@@ -161,7 +163,11 @@ export function openSeedModal(opts: SeedModalOptions): void {
 			dialog.close();
 			opts.onLoadSeed(parsed.seed);
 		} catch (err) {
-			errEl.textContent = err instanceof Error ? err.message : "Invalid seed.";
+			let msg = "Invalid seed.";
+			if (err instanceof Error) {
+				msg = err.message;
+			}
+			errEl.textContent = msg;
 			errEl.hidden = false;
 		}
 	});
@@ -218,6 +224,16 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 		</button>
 	`;
 
+	let dailyListHtml = `<p class="empty-note">No daily scores yet. Complete today's 7×7 Daily Puzzle to log your first score.</p>`;
+	if (dailyScores.length > 0) {
+		dailyListHtml = dailyScores.map(renderDailyRow).join("");
+	}
+
+	let freeListHtml = `<p class="empty-note">No free-play puzzles completed yet.</p>`;
+	if (history.length > 0) {
+		freeListHtml = history.slice(0, 50).map(renderFreeRow).join("");
+	}
+
 	body.innerHTML = `
 		<div class="tabs" role="tablist">
 			<button type="button" class="tab is-active" role="tab" aria-selected="true" data-tab="daily">Daily Scores</button>
@@ -229,7 +245,7 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 				<div class="stat-box"><div class="stat-value">${streak}</div><div class="stat-label">Day Streak</div></div>
 			</div>
 			<div class="history-list">
-				${dailyScores.length > 0 ? dailyScores.map(renderDailyRow).join("") : `<p class="empty-note">No daily scores yet. Complete today's 7×7 Daily Puzzle to log your first score.</p>`}
+				${dailyListHtml}
 			</div>
 		</div>
 		<div class="tab-panel" data-panel="free" hidden>
@@ -239,7 +255,7 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 				<div class="stat-box"><div class="stat-value">${stats.avgMoves}</div><div class="stat-label">Avg Moves</div></div>
 			</div>
 			<div class="history-list">
-				${history.length > 0 ? history.slice(0, 50).map(renderFreeRow).join("") : `<p class="empty-note">No free-play puzzles completed yet.</p>`}
+				${freeListHtml}
 			</div>
 		</div>
 	`;
@@ -265,7 +281,9 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 		.forEach((btn) => {
 			btn.addEventListener("click", () => {
 				const seed = btn.dataset.replaySeed;
-				if (!seed) return;
+				if (!seed) {
+					return;
+				}
 				dialog.close();
 				opts.onReplaySeed(seed);
 			});
@@ -385,19 +403,24 @@ export interface VictoryModalOptions {
 }
 
 export function openVictoryModal(opts: VictoryModalOptions): void {
-	const title = opts.isDaily ? "Daily Complete!" : "Puzzle Solved!";
+	let title = "Puzzle Solved!";
+	if (opts.isDaily) {
+		title = "Daily Complete!";
+	}
 	const dialog = createDialog(title, "modal-victory");
 	const body = dialog.querySelector(".modal-body")!;
 
-	const badge = opts.isDaily
-		? `Daily · ${opts.dateKey ?? ""}`
-		: `Free Play · ${opts.seed}`;
+	let badge = `Free Play · ${opts.seed}`;
+	if (opts.isDaily) {
+		badge = `Daily · ${opts.dateKey ?? ""}`;
+	}
 
-	const subNote = opts.isDaily
-		? `<p class="victory-note">Daily Score recorded. Come back tomorrow at 12:00:01 AM Central for a new puzzle.</p>`
-		: opts.best
-			? `<p class="victory-note">Personal best for this seed: ${opts.best.moves} moves, ${opts.best.mistakes} mistakes.</p>`
-			: "";
+	let subNote = "";
+	if (opts.isDaily) {
+		subNote = `<p class="victory-note">Daily Score recorded. Come back tomorrow at 12:00:01 AM Central for a new puzzle.</p>`;
+	} else if (opts.best) {
+		subNote = `<p class="victory-note">Personal best for this seed: ${opts.best.moves} moves, ${opts.best.mistakes} mistakes.</p>`;
+	}
 
 	body.innerHTML = `
 		<div class="victory-badge">${escapeHtml(badge)}</div>

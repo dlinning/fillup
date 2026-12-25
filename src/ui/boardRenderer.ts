@@ -49,7 +49,9 @@ function buildRegionLoops(
 ): Array<Array<{ x: number; y: number }>> {
 	const size = regionGrid.length;
 	const same = (r: number, c: number): boolean => {
-		if (r < 0 || r >= size || c < 0 || c >= size) return false;
+		if (r < 0 || r >= size || c < 0 || c >= size) {
+			return false;
+		}
 		return regionGrid[r]?.[c] === region.id;
 	};
 
@@ -62,22 +64,28 @@ function buildRegionLoops(
 		const bottom = !same(r + 1, c);
 		const left = !same(r, c - 1);
 
-		if (top) edges.push({ x1: x, y1: y, x2: x + CELL_SIZE, y2: y });
-		if (right)
+		if (top) {
+			edges.push({ x1: x, y1: y, x2: x + CELL_SIZE, y2: y });
+		}
+		if (right) {
 			edges.push({
 				x1: x + CELL_SIZE,
 				y1: y,
 				x2: x + CELL_SIZE,
 				y2: y + CELL_SIZE,
 			});
-		if (bottom)
+		}
+		if (bottom) {
 			edges.push({
 				x1: x + CELL_SIZE,
 				y1: y + CELL_SIZE,
 				x2: x,
 				y2: y + CELL_SIZE,
 			});
-		if (left) edges.push({ x1: x, y1: y + CELL_SIZE, x2: x, y2: y });
+		}
+		if (left) {
+			edges.push({ x1: x, y1: y + CELL_SIZE, x2: x, y2: y });
+		}
 	}
 
 	const outgoing = new Map<string, Edge[]>();
@@ -102,15 +110,21 @@ function buildRegionLoops(
 			const ndx = e.x2 - e.x1;
 			const ndy = e.y2 - e.y1;
 			const cross = dx * ndy - dy * ndx;
-			if (cross > 0) return 0; // right turn in screen coords (y down)
-			if (cross === 0) return 1; // straight
+			if (cross > 0) {
+				return 0; // right turn in screen coords (y down)
+			}
+			if (cross === 0) {
+				return 1; // straight
+			}
 			return 2; // left turn
 		};
 		return [...candidates].sort((a, b) => turnScore(a) - turnScore(b))[0];
 	};
 
 	for (const startEdge of edges) {
-		if (used.has(startEdge)) continue;
+		if (used.has(startEdge)) {
+			continue;
+		}
 		const loop: Array<{ x: number; y: number }> = [];
 		let cur: Edge | undefined = startEdge;
 
@@ -120,7 +134,9 @@ function buildRegionLoops(
 			const nextCandidates = (
 				outgoing.get(pointKey(cur.x2, cur.y2)) ?? []
 			).filter((e) => !used.has(e));
-			if (nextCandidates.length === 0) break;
+			if (nextCandidates.length === 0) {
+				break;
+			}
 			cur = pickNextEdge(cur, nextCandidates);
 		}
 
@@ -159,7 +175,9 @@ function buildRoundedLoopPath(
 	radius: number
 ): string {
 	const n = pts.length;
-	if (n < 4) return "";
+	if (n < 4) {
+		return "";
+	}
 
 	// Offset each edge inward (to the right of the directed edge in screen coords)
 	const offsetEdges = pts.map((p1, i) => {
@@ -248,14 +266,20 @@ function createClueElement(
 
 	const update = (count: number): void => {
 		const done = count === target;
-		const ratio =
-			target === 0 ? 1 : Math.max(0, Math.min(1, count / Math.max(1, target)));
+		let ratio = 1;
+		if (target !== 0) {
+			ratio = Math.max(0, Math.min(1, count / Math.max(1, target)));
+		}
 		const offset = circumference * (1 - ratio);
 		progressCircle.style.strokeDashoffset = offset.toFixed(2);
 		el.classList.toggle("clue-complete", done);
+		let axisLabel = "Column";
+		if (orientation === "row") {
+			axisLabel = "Row";
+		}
 		el.setAttribute(
 			"aria-label",
-			`${orientation === "row" ? "Row" : "Column"} ${index + 1}: ${count} of ${target} filled`
+			`${axisLabel} ${index + 1}: ${count} of ${target} filled`
 		);
 	};
 
@@ -492,7 +516,9 @@ export class BoardRenderer {
 				.map((loop) => buildRoundedLoopPath(loop, OUTER_INSET, CORNER_RADIUS))
 				.filter(Boolean)
 				.join(" ");
-			if (!d) continue;
+			if (!d) {
+				continue;
+			}
 
 			// Exact rounded clipPath for this container
 			const clipId = `${prefix}-clip-${region.id}`;
@@ -517,10 +543,18 @@ export class BoardRenderer {
 			let minCol = size;
 			let maxCol = 0;
 			for (const cell of region.cells) {
-				if (cell.row < minRow) minRow = cell.row;
-				if (cell.row > maxRow) maxRow = cell.row;
-				if (cell.col < minCol) minCol = cell.col;
-				if (cell.col > maxCol) maxCol = cell.col;
+				if (cell.row < minRow) {
+					minRow = cell.row;
+				}
+				if (cell.row > maxRow) {
+					maxRow = cell.row;
+				}
+				if (cell.col < minCol) {
+					minCol = cell.col;
+				}
+				if (cell.col > maxCol) {
+					maxCol = cell.col;
+				}
 			}
 			const x = minCol * CELL_SIZE;
 			const width = (maxCol - minCol + 1) * CELL_SIZE;
@@ -568,13 +602,17 @@ export class BoardRenderer {
 	}
 
 	updateBoard(board: CellState[][]): void {
-		if (!this.puzzle) return;
+		if (!this.puzzle) {
+			return;
+		}
 		const size = this.puzzle.size;
 
 		// Update single full-width water body per container
 		for (const region of this.puzzle.regions) {
 			const entry = this.waterBodies.get(region.id);
-			if (!entry) continue;
+			if (!entry) {
+				continue;
+			}
 
 			let topWaterRow: number | null = null;
 			for (const r of region.rows) {
@@ -596,17 +634,19 @@ export class BoardRenderer {
 			for (let c = 0; c < size; c++) {
 				const btn = this.cellButtons[r]?.[c];
 				const state = board[r]?.[c] ?? "unknown";
-				if (!btn) continue;
+				if (!btn) {
+					continue;
+				}
 
 				btn.classList.toggle("is-water", state === "water");
 				btn.classList.toggle("is-marked", state === "marked");
 
-				const stateLabel =
-					state === "water"
-						? "filled with water"
-						: state === "marked"
-							? "marked empty"
-							: "empty";
+				let stateLabel = "empty";
+				if (state === "water") {
+					stateLabel = "filled with water";
+				} else if (state === "marked") {
+					stateLabel = "marked empty";
+				}
 				btn.setAttribute(
 					"aria-label",
 					`Row ${r + 1}, Column ${c + 1}, ${stateLabel}`
@@ -624,17 +664,28 @@ export class BoardRenderer {
 	}
 
 	setSolved(solved: boolean): void {
-		if (!this.newPuzzleBtn) return;
+		if (!this.newPuzzleBtn) {
+			return;
+		}
 		this.newPuzzleBtn.classList.toggle("is-visible", solved);
-		this.newPuzzleBtn.tabIndex = solved ? 0 : -1;
+		let tabIndex = -1;
+		if (solved) {
+			tabIndex = 0;
+		}
+		this.newPuzzleBtn.tabIndex = tabIndex;
 		this.newPuzzleBtn.setAttribute("aria-hidden", String(!solved));
 	}
 
 	flashMistake(attempt: "fill" | "mark", cells: CellCoord[]): void {
-		const cls = attempt === "fill" ? "cell-mistake-fill" : "cell-mistake-mark";
+		let cls = "cell-mistake-mark";
+		if (attempt === "fill") {
+			cls = "cell-mistake-fill";
+		}
 		for (const { row, col } of cells) {
 			const btn = this.cellButtons[row]?.[col];
-			if (!btn) continue;
+			if (!btn) {
+				continue;
+			}
 			btn.classList.remove("cell-mistake-fill", "cell-mistake-mark");
 			// Force reflow to replay animation cleanly on repeated mistakes
 			void btn.offsetWidth;
@@ -649,10 +700,14 @@ export class BoardRenderer {
 		const el = document
 			.elementFromPoint(clientX, clientY)
 			?.closest<HTMLButtonElement>(".cell");
-		if (!el) return null;
+		if (!el) {
+			return null;
+		}
 		const row = Number(el.dataset.row);
 		const col = Number(el.dataset.col);
-		if (!Number.isInteger(row) || !Number.isInteger(col)) return null;
+		if (!Number.isInteger(row) || !Number.isInteger(col)) {
+			return null;
+		}
 		return { row, col };
 	}
 
@@ -679,11 +734,17 @@ export class BoardRenderer {
 	}
 
 	private handlePointerDown(e: PointerEvent): void {
-		if (!this.puzzle) return;
-		if (e.pointerType === "mouse" && e.button !== 0) return;
+		if (!this.puzzle) {
+			return;
+		}
+		if (e.pointerType === "mouse" && e.button !== 0) {
+			return;
+		}
 
 		const cell = this.getCellFromPoint(e.clientX, e.clientY);
-		if (!cell) return;
+		if (!cell) {
+			return;
+		}
 
 		e.preventDefault();
 		this.setFocus(cell.row, cell.col, false);
@@ -697,15 +758,21 @@ export class BoardRenderer {
 	}
 
 	private handlePointerMove(e: PointerEvent): void {
-		if (!this.dragState || e.pointerId !== this.dragState.pointerId) return;
+		if (!this.dragState || e.pointerId !== this.dragState.pointerId) {
+			return;
+		}
 
 		const cell = this.getCellFromPoint(e.clientX, e.clientY);
-		if (!cell) return;
+		if (!cell) {
+			return;
+		}
 
 		const key = `${cell.row},${cell.col}`;
 		if (!this.dragState.dragged) {
 			const startKey = `${this.dragState.startRow},${this.dragState.startCol}`;
-			if (key === startKey) return;
+			if (key === startKey) {
+				return;
+			}
 
 			this.dragState.dragged = true;
 			this.clearHoverPreview();
@@ -728,14 +795,20 @@ export class BoardRenderer {
 	}
 
 	private handlePointerUp(e: PointerEvent): void {
-		if (!this.dragState || e.pointerId !== this.dragState.pointerId) return;
+		if (!this.dragState || e.pointerId !== this.dragState.pointerId) {
+			return;
+		}
 		const { startRow, startCol, dragged } = this.dragState;
 		this.dragState = null;
 
-		if (dragged) return;
+		if (dragged) {
+			return;
+		}
 
 		const state = this.callbacks.getCellState(startRow, startCol);
-		if (state === "water" || state === undefined) return;
+		if (state === "water" || state === undefined) {
+			return;
+		}
 
 		if (
 			this.pendingTap &&
@@ -763,7 +836,9 @@ export class BoardRenderer {
 	}
 
 	private handleKeyDown(e: KeyboardEvent, row: number, col: number): void {
-		if (!this.puzzle) return;
+		if (!this.puzzle) {
+			return;
+		}
 		const size = this.puzzle.size;
 		let nr = row;
 		let nc = col;
@@ -808,19 +883,25 @@ export class BoardRenderer {
 	private setFocus(row: number, col: number, moveFocus: boolean): void {
 		const prevBtn =
 			this.cellButtons[this.activeFocus.row]?.[this.activeFocus.col];
-		if (prevBtn) prevBtn.tabIndex = -1;
+		if (prevBtn) {
+			prevBtn.tabIndex = -1;
+		}
 
 		this.activeFocus = { row, col };
 		const nextBtn = this.cellButtons[row]?.[col];
 		if (nextBtn) {
 			nextBtn.tabIndex = 0;
-			if (moveFocus) nextBtn.focus();
+			if (moveFocus) {
+				nextBtn.focus();
+			}
 		}
 	}
 
 	private updateHoverPreview(row: number, col: number): void {
 		this.clearHoverPreview();
-		if (!this.puzzle) return;
+		if (!this.puzzle) {
+			return;
+		}
 		this.cellButtons[row]?.[col]?.classList.add("is-preview-mark");
 	}
 

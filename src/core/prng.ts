@@ -76,7 +76,10 @@ export function isValidGridSize(value: number): value is GridSize {
 }
 
 export function generateRandomSeed(size: number): string {
-	const safeSize = isValidGridSize(size) ? size : 7;
+	let safeSize = 7;
+	if (isValidGridSize(size)) {
+		safeSize = size;
+	}
 	let code = "";
 	if (
 		typeof globalThis.crypto !== "undefined" &&
@@ -137,7 +140,10 @@ export function parseSeedInput(
 		);
 	}
 
-	const safeSize: GridSize = isValidGridSize(fallbackSize) ? fallbackSize : 7;
+	let safeSize: GridSize = 7;
+	if (isValidGridSize(fallbackSize)) {
+		safeSize = fallbackSize;
+	}
 	return {
 		seed: `${safeSize}-${cleaned}`,
 		size: safeSize,

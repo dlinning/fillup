@@ -57,7 +57,9 @@ function buildModel(
 
 	for (let ri = 0; ri < regions.length; ri++) {
 		const region = regions[ri];
-		if (!region) continue;
+		if (!region) {
+			continue;
+		}
 		const h = region.rows.length;
 		maxLevel[ri] = h;
 
@@ -83,7 +85,9 @@ function buildModel(
 				arr[level] = count;
 			}
 			const rRow = rowContrib[ri];
-			if (rRow) rRow[r] = arr;
+			if (rRow) {
+				rRow[r] = arr;
+			}
 		}
 
 		for (const c of touchedCols) {
@@ -94,16 +98,22 @@ function buildModel(
 				let count = 0;
 				for (let idx = startRowIdx; idx < h; idx++) {
 					const r = region.rows[idx];
-					if (r === undefined) continue;
+					if (r === undefined) {
+						continue;
+					}
 					const cells = region.cellsByRow.get(r) ?? [];
 					for (const cell of cells) {
-						if (cell.col === c) count++;
+						if (cell.col === c) {
+							count++;
+						}
 					}
 				}
 				arr[level] = count;
 			}
 			const cRow = colContrib[ri];
-			if (cRow) cRow[c] = arr;
+			if (cRow) {
+				cRow[c] = arr;
+			}
 		}
 	}
 
@@ -128,7 +138,9 @@ function buildInitialDomains(
 
 	for (let ri = 0; ri < model.regions.length; ri++) {
 		const region = model.regions[ri];
-		if (!region) continue;
+		if (!region) {
+			continue;
+		}
 		const h = region.rows.length;
 		let mask = (1 << (h + 1)) - 1;
 
@@ -138,7 +150,9 @@ function buildInitialDomains(
 				let valid = true;
 				for (let rowIdx = 0; rowIdx < h; rowIdx++) {
 					const r = region.rows[rowIdx];
-					if (r === undefined) continue;
+					if (r === undefined) {
+						continue;
+					}
 					const isFilled = rowIdx >= fillStartRowIdx;
 					const cells = region.cellsByRow.get(r) ?? [];
 					for (const cell of cells) {
@@ -152,7 +166,9 @@ function buildInitialDomains(
 							break;
 						}
 					}
-					if (!valid) break;
+					if (!valid) {
+						break;
+					}
 				}
 				if (!valid) {
 					mask &= ~(1 << level);
@@ -160,7 +176,9 @@ function buildInitialDomains(
 			}
 		}
 
-		if (mask === 0) return null;
+		if (mask === 0) {
+			return null;
+		}
 		domains[ri] = mask;
 	}
 
@@ -186,17 +204,27 @@ function propagateLine(
 		const mask = domains[ri] ?? 0;
 		const contrib = contribTable[ri]?.[lineIndex];
 		const h = maxLevel[ri] ?? 0;
-		if (!contrib || mask === 0) return { changed: false, valid: false };
+		if (!contrib || mask === 0) {
+			return { changed: false, valid: false };
+		}
 
 		let rMin = 127;
 		let rMax = -1;
 		for (let level = 0; level <= h; level++) {
-			if ((mask & (1 << level)) === 0) continue;
+			if ((mask & (1 << level)) === 0) {
+				continue;
+			}
 			const w = contrib[level] ?? 0;
-			if (w < rMin) rMin = w;
-			if (w > rMax) rMax = w;
+			if (w < rMin) {
+				rMin = w;
+			}
+			if (w > rMax) {
+				rMax = w;
+			}
 		}
-		if (rMax < 0) return { changed: false, valid: false };
+		if (rMax < 0) {
+			return { changed: false, valid: false };
+		}
 		mins[i] = rMin;
 		maxs[i] = rMax;
 		totalMin += rMin;
@@ -213,7 +241,9 @@ function propagateLine(
 		const mask = domains[ri] ?? 0;
 		const contrib = contribTable[ri]?.[lineIndex];
 		const h = maxLevel[ri] ?? 0;
-		if (!contrib) return { changed: false, valid: false };
+		if (!contrib) {
+			return { changed: false, valid: false };
+		}
 
 		const minOthers = totalMin - (mins[i] ?? 0);
 		const maxOthers = totalMax - (maxs[i] ?? 0);
@@ -221,7 +251,9 @@ function propagateLine(
 		let nextMask = mask;
 		for (let level = 0; level <= h; level++) {
 			const bit = 1 << level;
-			if ((nextMask & bit) === 0) continue;
+			if ((nextMask & bit) === 0) {
+				continue;
+			}
 			const w = contrib[level] ?? 0;
 			if (minOthers + w > target || maxOthers + w < target) {
 				nextMask &= ~bit;
@@ -253,8 +285,12 @@ function propagateAll(model: SolverModel, domains: Int32Array): boolean {
 				model.rowContrib,
 				model.maxLevel
 			);
-			if (!res.valid) return false;
-			if (res.changed) changed = true;
+			if (!res.valid) {
+				return false;
+			}
+			if (res.changed) {
+				changed = true;
+			}
 		}
 		for (let c = 0; c < model.size; c++) {
 			const res = propagateLine(
@@ -265,8 +301,12 @@ function propagateAll(model: SolverModel, domains: Int32Array): boolean {
 				model.colContrib,
 				model.maxLevel
 			);
-			if (!res.valid) return false;
-			if (res.changed) changed = true;
+			if (!res.valid) {
+				return false;
+			}
+			if (res.changed) {
+				changed = true;
+			}
 		}
 	}
 	return true;
@@ -297,14 +337,20 @@ export function solveAquarium(
 	let propagationSolved = false;
 
 	const search = (domains: Int32Array, depth: number): void => {
-		if (solutions.length >= limit) return;
-		if (!propagateAll(model, domains)) return;
+		if (solutions.length >= limit) {
+			return;
+		}
+		if (!propagateAll(model, domains)) {
+			return;
+		}
 
 		let branchRegion = -1;
 		let bestSize = Infinity;
 		for (let ri = 0; ri < domains.length; ri++) {
 			const size = popcount(domains[ri] ?? 0);
-			if (size === 0) return;
+			if (size === 0) {
+				return;
+			}
 			if (size > 1 && size < bestSize) {
 				bestSize = size;
 				branchRegion = ri;
@@ -312,7 +358,9 @@ export function solveAquarium(
 		}
 
 		if (branchRegion === -1) {
-			if (depth === 0) propagationSolved = true;
+			if (depth === 0) {
+				propagationSolved = true;
+			}
 			const levels = Array.from(domains, (mask) => trailingZeros(mask));
 			solutionLevels.push(levels);
 			solutions.push(buildSolutionFromLevels(model.size, regions, levels));
@@ -322,8 +370,12 @@ export function solveAquarium(
 		const mask = domains[branchRegion] ?? 0;
 		const h = model.maxLevel[branchRegion] ?? 0;
 		for (let level = 0; level <= h; level++) {
-			if (solutions.length >= limit) return;
-			if ((mask & (1 << level)) === 0) continue;
+			if (solutions.length >= limit) {
+				return;
+			}
+			if ((mask & (1 << level)) === 0) {
+				continue;
+			}
 			backtracks++;
 			const next = domains.slice();
 			next[branchRegion] = 1 << level;
@@ -333,9 +385,10 @@ export function solveAquarium(
 
 	search(initialDomains, 0);
 
-	const score = propagationSolved
-		? Math.min(20, regions.length)
-		: Math.min(100, 25 + backtracks * 3);
+	let score = Math.min(100, 25 + backtracks * 3);
+	if (propagationSolved) {
+		score = Math.min(20, regions.length);
+	}
 
 	return {
 		solutions,

@@ -45,7 +45,10 @@ export function getDailyStartIso(dateKey: string): string {
 	const rawOffset =
 		tzParts.find((p) => p.type === "timeZoneName")?.value ?? "GMT-06:00";
 	const offsetMatch = /GMT([+-]\d{2}:\d{2})/.exec(rawOffset);
-	const offset = offsetMatch ? offsetMatch[1] : "-06:00";
+	let offset = "-06:00";
+	if (offsetMatch?.[1]) {
+		offset = offsetMatch[1];
+	}
 
 	return `${dateKey}T00:00:01${offset}`;
 }

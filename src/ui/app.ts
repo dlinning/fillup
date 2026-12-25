@@ -221,10 +221,13 @@ export class FillupApp {
 	}
 
 	private getResolvedTheme(): ThemePreference {
-		if (this.settings.theme) return this.settings.theme;
-		return window.matchMedia?.("(prefers-color-scheme: dark)").matches
-			? "dark"
-			: "light";
+		if (this.settings.theme) {
+			return this.settings.theme;
+		}
+		if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+			return "dark";
+		}
+		return "light";
 	}
 
 	private applyTheme(): void {
@@ -233,12 +236,16 @@ export class FillupApp {
 		} else {
 			delete document.documentElement.dataset.theme;
 		}
-		const themeColor =
-			this.getResolvedTheme() === "dark" ? "#212121" : "#f1faee";
+		let themeColor = "#f1faee";
+		if (this.getResolvedTheme() === "dark") {
+			themeColor = "#212121";
+		}
 		const meta = document.querySelector<HTMLMetaElement>(
 			'meta[name="theme-color"]'
 		);
-		if (meta) meta.content = themeColor;
+		if (meta) {
+			meta.content = themeColor;
+		}
 	}
 
 	private toggleMenu(): void {
@@ -334,16 +341,7 @@ export class FillupApp {
 		const puzzle = generatePuzzle(this.dailyInfo.seed);
 		this.mode = "daily";
 		saveLastMode("daily");
-		this.session = createGameSession(
-			puzzle,
-			existing
-				? {
-						board: existing.board,
-						moves: existing.moves,
-						mistakes: existing.mistakes,
-					}
-				: undefined
-		);
+		this.session = createGameSession(puzzle, existing ?? undefined);
 
 		this.persistCurrent();
 		this.syncUrlSeed(null);
@@ -360,10 +358,11 @@ export class FillupApp {
 		this.mode = "free";
 		saveLastMode("free");
 		const saved = loadActiveGame();
-		this.session = createGameSession(
-			puzzle,
-			saved && saved.seed === puzzle.seed ? saved : undefined
-		);
+		let matchingSaved = undefined;
+		if (saved && saved.seed === puzzle.seed) {
+			matchingSaved = saved;
+		}
+		this.session = createGameSession(puzzle, matchingSaved);
 		this.persistCurrent();
 		this.syncUrlSeed(puzzle.seed);
 		this.renderAll();
@@ -374,16 +373,22 @@ export class FillupApp {
 		col: number,
 		action: "fill" | "mark"
 	): void {
-		if (this.session.solved) return;
+		if (this.session.solved) {
+			return;
+		}
 
-		const result =
-			action === "fill"
-				? applyFill(this.session, row, col, {
-						autoMarkCompleted: this.settings.autoMarkCompleted,
-					})
-				: applyMark(this.session, row, col);
+		let result;
+		if (action === "fill") {
+			result = applyFill(this.session, row, col, {
+				autoMarkCompleted: this.settings.autoMarkCompleted,
+			});
+		} else {
+			result = applyMark(this.session, row, col);
+		}
 
-		if (result.kind === "noop") return;
+		if (result.kind === "noop") {
+			return;
+		}
 
 		if (result.kind === "mistake") {
 			this.renderer.flashMistake(result.attempt, result.cells);
@@ -439,8 +444,13 @@ export class FillupApp {
 		}
 
 		const isDaily = this.mode === "daily";
-		const dateKey = isDaily ? this.dailyInfo.dateKey : undefined;
-		const best = isDaily ? undefined : getBestForSeed(puzzle.seed);
+		let dateKey: string | undefined;
+		let best = undefined;
+		if (isDaily) {
+			dateKey = this.dailyInfo.dateKey;
+		} else {
+			best = getBestForSeed(puzzle.seed);
+		}
 
 		window.setTimeout(() => {
 			openVictoryModal({
@@ -469,15 +479,21 @@ export class FillupApp {
 
 	private persistCurrent(): void {
 		if (this.mode === "daily") {
+			let status: "completed" | "in_progress" = "in_progress";
+			let completedAt: string | undefined;
+			if (this.session.solved) {
+				status = "completed";
+				completedAt = new Date().toISOString();
+			}
 			saveDailyRecord({
 				dateKey: this.dailyInfo.dateKey,
 				startIso: this.dailyInfo.startIso,
 				seed: this.session.puzzle.seed,
-				status: this.session.solved ? "completed" : "in_progress",
+				status,
 				board: this.session.board,
 				moves: this.session.moves,
 				mistakes: this.session.mistakes,
-				completedAt: this.session.solved ? new Date().toISOString() : undefined,
+				completedAt,
 			});
 		} else {
 			saveActiveGame(serializeSession(this.session));
@@ -487,8 +503,11 @@ export class FillupApp {
 	private renderAll(): void {
 		this.renderer.renderPuzzle(this.session.puzzle, this.session.board);
 		this.renderer.setSolved(this.session.solved);
-		this.modeTagEl.textContent =
-			this.mode === "daily" ? `Daily · ${this.dailyInfo.dateKey}` : "Free Play";
+		let modeText = "Free Play";
+		if (this.mode === "daily") {
+			modeText = `Daily · ${this.dailyInfo.dateKey}`;
+		}
+		this.modeTagEl.textContent = modeText;
 		this.modeTagEl.classList.toggle("is-daily", this.mode === "daily");
 		this.updateDailyMenuState();
 		this.updateHud();
@@ -501,9 +520,11 @@ export class FillupApp {
 		this.topDailyBtn.hidden = completed;
 		this.topDailyBtn.classList.toggle("is-active", this.mode === "daily");
 		this.menuDailyBtn.disabled = completed;
-		this.menuDailyBtn.innerHTML = completed
-			? `${icons.check}<span>Daily Puzzle</span>`
-			: `${icons.calendar}<span>Daily Puzzle</span>`;
+		if (completed) {
+			this.menuDailyBtn.innerHTML = `${icons.check}<span>Daily Puzzle</span>`;
+		} else {
+			this.menuDailyBtn.innerHTML = `${icons.calendar}<span>Daily Puzzle</span>`;
+		}
 	}
 
 	private updateHud(): void {

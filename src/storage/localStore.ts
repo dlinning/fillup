@@ -20,7 +20,10 @@ export type LastPlayMode = "free" | "daily";
 export function loadLastMode(): LastPlayMode {
 	try {
 		const raw = window.localStorage.getItem(STORAGE_KEYS.lastMode);
-		return raw === "daily" ? "daily" : "free";
+		if (raw === "daily") {
+			return "daily";
+		}
+		return "free";
 	} catch {
 		return "free";
 	}
@@ -45,7 +48,9 @@ export const DEFAULT_SETTINGS: GameSettings = {
 function readJson<T>(key: string, fallback: T): T {
 	try {
 		const raw = window.localStorage.getItem(key);
-		if (!raw) return fallback;
+		if (!raw) {
+			return fallback;
+		}
 		return JSON.parse(raw) as T;
 	} catch {
 		return fallback;
@@ -62,7 +67,10 @@ function writeJson<T>(key: string, value: T): void {
 
 export function loadHistory(): CompletionRecord[] {
 	const data = readJson<unknown>(STORAGE_KEYS.history, []);
-	return Array.isArray(data) ? (data as CompletionRecord[]) : [];
+	if (Array.isArray(data)) {
+		return data as CompletionRecord[];
+	}
+	return [];
 }
 
 export function recordCompletion(entry: CompletionRecord): void {
@@ -80,9 +88,13 @@ export function clearHistory(): void {
 
 export function getBestForSeed(seed: string): CompletionRecord | undefined {
 	const matches = loadHistory().filter((r) => r.seed === seed && !r.isDaily);
-	if (matches.length === 0) return undefined;
+	if (matches.length === 0) {
+		return undefined;
+	}
 	matches.sort((a, b) => {
-		if (a.mistakes !== b.mistakes) return a.mistakes - b.mistakes;
+		if (a.mistakes !== b.mistakes) {
+			return a.mistakes - b.mistakes;
+		}
 		return a.moves - b.moves;
 	});
 	return matches[0];
@@ -159,7 +171,9 @@ export function listDailyScores(): DailyRecord[] {
 
 export function computeDailyStreak(todayKey: string): number {
 	const completedKeys = new Set(listDailyScores().map((r) => r.dateKey));
-	if (completedKeys.size === 0) return 0;
+	if (completedKeys.size === 0) {
+		return 0;
+	}
 
 	const parseDate = (key: string): Date => {
 		const [y, m, d] = key.split("-").map(Number);
@@ -185,10 +199,13 @@ export function loadSettings(): GameSettings {
 		...DEFAULT_SETTINGS,
 	});
 
+	let defaultSize = DEFAULT_SETTINGS.defaultSize;
+	if (isValidGridSize(saved.defaultSize)) {
+		defaultSize = saved.defaultSize;
+	}
+
 	return {
-		defaultSize: isValidGridSize(saved.defaultSize)
-			? saved.defaultSize
-			: DEFAULT_SETTINGS.defaultSize,
+		defaultSize,
 		autoMarkCompleted: saved.autoMarkCompleted,
 		doubleTapToFill: saved.doubleTapToFill,
 		theme: saved.theme,
