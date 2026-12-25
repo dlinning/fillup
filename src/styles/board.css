@@ -60,7 +60,7 @@
 
 .clue-ring-bg {
 	fill: transparent;
-	stroke: #e2e8f0;
+	stroke: var(--clue-ring-bg);
 	stroke-width: 3.5;
 	transition:
 		fill var(--dur-fast),
@@ -87,7 +87,7 @@
 }
 
 .clue.clue-complete .clue-num {
-	color: #ffffff;
+	color: var(--complete-text);
 }
 
 /* Playfield */
@@ -168,7 +168,7 @@
 }
 
 .cell.is-preview-mark .cell-preview {
-	background: rgba(100, 116, 139, 0.14);
+	background: var(--water-preview);
 	opacity: 1;
 }
 
@@ -230,7 +230,7 @@
 	}
 	25%,
 	65% {
-		background-color: rgba(239, 68, 68, 0.28);
+		background-color: var(--mistake-flash);
 	}
 }
 

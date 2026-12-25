@@ -8,7 +8,7 @@ import {
 } from "../core/game";
 import { generatePuzzle } from "../core/generator";
 import { generateRandomSeed, parseSeedInput } from "../core/prng";
-import type { GameSettings, GridSize } from "../core/types";
+import type { GameSettings, GridSize, ThemePreference } from "../core/types";
 import {
 	clearHistory,
 	getBestForSeed,
@@ -55,6 +55,7 @@ export class FillupApp {
 	constructor(root: HTMLElement) {
 		this.root = root;
 		this.settings = loadSettings();
+		this.applyTheme();
 		this.dailyInfo = getDailyPuzzleInfo();
 
 		this.buildShell();
@@ -205,9 +206,11 @@ export class FillupApp {
 			this.closeMenu();
 			openSettingsModal({
 				settings: this.settings,
+				resolvedTheme: this.getResolvedTheme(),
 				onChange: (next) => {
 					this.settings = next;
 					saveSettings(next);
+					this.applyTheme();
 				},
 				onClearHistory: () => {
 					clearHistory();
@@ -215,6 +218,27 @@ export class FillupApp {
 				},
 			});
 		});
+	}
+
+	private getResolvedTheme(): ThemePreference {
+		if (this.settings.theme) return this.settings.theme;
+		return window.matchMedia?.("(prefers-color-scheme: dark)").matches
+			? "dark"
+			: "light";
+	}
+
+	private applyTheme(): void {
+		if (this.settings.theme) {
+			document.documentElement.dataset.theme = this.settings.theme;
+		} else {
+			delete document.documentElement.dataset.theme;
+		}
+		const themeColor =
+			this.getResolvedTheme() === "dark" ? "#212121" : "#f1faee";
+		const meta = document.querySelector<HTMLMetaElement>(
+			'meta[name="theme-color"]'
+		);
+		if (meta) meta.content = themeColor;
 	}
 
 	private toggleMenu(): void {

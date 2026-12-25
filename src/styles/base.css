@@ -197,24 +197,24 @@ button:disabled {
 .btn-primary {
 	background: var(--accent);
 	border-color: var(--accent);
-	color: #ffffff;
+	color: var(--accent-text);
 }
 
 .btn-danger {
-	border-color: #fca5a5;
-	color: #b91c1c;
+	border-color: var(--danger-border);
+	color: var(--danger-color);
 }
 
 .icon-btn:hover:not(:disabled),
 .chip-btn:hover:not(:disabled),
 .btn:hover:not(:disabled) {
 	background: var(--bg-subtle);
-	border-color: #94a3b8;
+	border-color: var(--accent);
 }
 
 .btn-primary:hover:not(:disabled) {
-	background: #1d4ed8;
-	border-color: #1d4ed8;
+	background: var(--accent-hover);
+	border-color: var(--accent-hover);
 }
 
 .daily-top-btn[hidden] {
@@ -358,7 +358,7 @@ button:disabled {
 }
 
 .modal::backdrop {
-	background: rgba(15, 23, 42, 0.32);
+	background: var(--modal-backdrop);
 }
 
 .modal-header {
@@ -432,12 +432,18 @@ button:disabled {
 .form-error {
 	margin: 0;
 	font-size: 0.8rem;
-	color: #b91c1c;
+	color: var(--mistake-color);
 }
 
 .size-pills {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
+	gap: 6px;
+}
+
+.theme-pills {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
 	gap: 6px;
 }
 
@@ -664,8 +670,8 @@ button:disabled {
 	padding: 8px 14px;
 	border-radius: var(--radius-pill);
 	border: 1px solid var(--border-strong);
-	background: var(--text-primary);
-	color: #ffffff;
+	background: var(--toast-bg);
+	color: var(--toast-text);
 	font-size: 0.82rem;
 	font-weight: 600;
 	z-index: 50;

@@ -5,6 +5,7 @@ import {
 	type DailyRecord,
 	type GameSettings,
 	type GridSize,
+	type ThemePreference,
 } from "../core/types";
 import {
 	computeDailyStreak,
@@ -55,10 +56,10 @@ export function openHowToPlayModal(): void {
 			<div class="help-item">
 				<div class="help-visual" aria-hidden="true">
 					<svg viewBox="0 0 64 64" width="44" height="44">
-						<rect x="8" y="10" width="48" height="44" rx="10" fill="#f0f9ff" stroke="#1d4ed8" stroke-width="3"/>
-						<path d="M10 34 H54 V44 A8 8 0 0 1 46 52 H18 A8 8 0 0 1 10 44 Z" fill="#0ea5e9"/>
-						<line x1="10" y1="32" x2="54" y2="32" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="4 4" opacity="0.4"/>
-						<text x="32" y="25" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">2</text>
+						<rect x="8" y="10" width="48" height="44" rx="10" fill="#f1faee" stroke="#1d3557" stroke-width="3"/>
+						<path d="M10 34 H54 V44 A8 8 0 0 1 46 52 H18 A8 8 0 0 1 10 44 Z" fill="#457b9d"/>
+						<line x1="10" y1="32" x2="54" y2="32" stroke="#1d3557" stroke-width="2" stroke-dasharray="4 4" opacity="0.35"/>
+						<text x="32" y="25" text-anchor="middle" font-size="12" font-weight="700" fill="#1d3557">2</text>
 					</svg>
 				</div>
 				<div>
@@ -69,8 +70,8 @@ export function openHowToPlayModal(): void {
 			<div class="help-item">
 				<div class="help-visual" aria-hidden="true">
 					<svg viewBox="0 0 64 64" width="44" height="44">
-						<path d="M10 14 Q10 10 14 10 H24 Q28 10 28 14 V34 H36 V14 Q36 10 40 10 H50 Q54 10 54 14 V50 Q54 54 50 54 H14 Q10 54 10 50 Z" fill="#f0f9ff" stroke="#1d4ed8" stroke-width="3"/>
-						<path d="M12 36 H52 V50 Q52 52 50 52 H14 Q12 52 12 50 Z" fill="#0ea5e9"/>
+						<path d="M10 14 Q10 10 14 10 H24 Q28 10 28 14 V34 H36 V14 Q36 10 40 10 H50 Q54 10 54 14 V50 Q54 54 50 54 H14 Q10 54 10 50 Z" fill="#f1faee" stroke="#1d3557" stroke-width="3"/>
+						<path d="M12 36 H52 V50 Q52 52 50 52 H14 Q12 52 12 50 Z" fill="#457b9d"/>
 					</svg>
 				</div>
 				<div>
@@ -81,9 +82,9 @@ export function openHowToPlayModal(): void {
 			<div class="help-item">
 				<div class="help-visual" aria-hidden="true">
 					<svg viewBox="0 0 64 64" width="44" height="44">
-						<rect x="10" y="10" width="44" height="44" rx="10" fill="#f8fafc" stroke="#1d4ed8" stroke-width="3"/>
-						<line x1="22" y1="22" x2="42" y2="42" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
-						<line x1="42" y1="22" x2="22" y2="42" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+						<rect x="10" y="10" width="44" height="44" rx="10" fill="#f1faee" stroke="#1d3557" stroke-width="3"/>
+						<line x1="22" y1="22" x2="42" y2="42" stroke="#457b9d" stroke-width="4" stroke-linecap="round"/>
+						<line x1="42" y1="22" x2="22" y2="42" stroke="#457b9d" stroke-width="4" stroke-linecap="round"/>
 					</svg>
 				</div>
 				<div>
@@ -275,6 +276,7 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 
 export interface SettingsModalOptions {
 	settings: GameSettings;
+	resolvedTheme: ThemePreference;
 	onChange: (next: GameSettings) => void;
 	onClearHistory: () => void;
 }
@@ -283,8 +285,16 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 	const dialog = createDialog("Settings", "modal-settings");
 	const body = dialog.querySelector(".modal-body")!;
 	const current: GameSettings = { ...opts.settings };
+	const activeTheme: ThemePreference = current.theme ?? opts.resolvedTheme;
 
 	body.innerHTML = `
+		<div class="modal-section">
+			<div class="field-label">Theme</div>
+			<div class="theme-pills">
+				<button type="button" class="size-pill${activeTheme === "light" ? " is-active" : ""}" data-theme-choice="light">Light</button>
+				<button type="button" class="size-pill${activeTheme === "dark" ? " is-active" : ""}" data-theme-choice="dark">Dark</button>
+			</div>
+		</div>
 		<div class="modal-section">
 			<div class="field-label">Default Grid Size</div>
 			<div class="size-pills">
@@ -305,6 +315,21 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 			<button type="button" class="btn btn-danger" id="btn-clear-history">Clear Free-Play History</button>
 		</div>
 	`;
+
+	body
+		.querySelectorAll<HTMLButtonElement>("[data-theme-choice]")
+		.forEach((btn) => {
+			btn.addEventListener("click", () => {
+				const theme = btn.dataset.themeChoice as ThemePreference;
+				current.theme = theme;
+				body
+					.querySelectorAll<HTMLButtonElement>("[data-theme-choice]")
+					.forEach((el) =>
+						el.classList.toggle("is-active", el.dataset.themeChoice === theme)
+					);
+				opts.onChange({ ...current });
+			});
+		});
 
 	body
 		.querySelectorAll<HTMLButtonElement>("[data-default-size]")
@@ -384,7 +409,7 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 		${subNote}
 		<div class="modal-actions">
 			<button type="button" class="btn" data-action="share">${icons.share}<span>Copy Result</span></button>
-			<button type="button" class="btn btn-primary" data-action="new">${icons.shuffle}<span>New Random Puzzle</span></button>
+			<button type="button" class="btn btn-primary" data-action="new">${icons.shuffle}<span>New Puzzle</span></button>
 		</div>
 	`;
 

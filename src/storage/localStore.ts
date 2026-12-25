@@ -1,3 +1,4 @@
+import { isValidGridSize } from "../core/prng";
 import {
 	DEFAULT_GRID_SIZE,
 	type CompletionRecord,
@@ -5,7 +6,6 @@ import {
 	type GameSettings,
 	type SavedActiveGame,
 } from "../core/types";
-import { isValidGridSize } from "../core/prng";
 
 const STORAGE_KEYS = {
 	history: "fillup:v1:history",
@@ -181,21 +181,17 @@ export function computeDailyStreak(todayKey: string): number {
 }
 
 export function loadSettings(): GameSettings {
-	const saved = readJson<Partial<GameSettings>>(STORAGE_KEYS.settings, {});
+	const saved = readJson<GameSettings>(STORAGE_KEYS.settings, {
+		...DEFAULT_SETTINGS,
+	});
+
 	return {
-		defaultSize:
-			typeof saved.defaultSize === "number" &&
-			isValidGridSize(saved.defaultSize)
-				? saved.defaultSize
-				: DEFAULT_SETTINGS.defaultSize,
-		autoMarkCompleted:
-			typeof saved.autoMarkCompleted === "boolean"
-				? saved.autoMarkCompleted
-				: DEFAULT_SETTINGS.autoMarkCompleted,
-		doubleTapToFill:
-			typeof saved.doubleTapToFill === "boolean"
-				? saved.doubleTapToFill
-				: DEFAULT_SETTINGS.doubleTapToFill,
+		defaultSize: isValidGridSize(saved.defaultSize)
+			? saved.defaultSize
+			: DEFAULT_SETTINGS.defaultSize,
+		autoMarkCompleted: saved.autoMarkCompleted,
+		doubleTapToFill: saved.doubleTapToFill,
+		theme: saved.theme,
 	};
 }
 
