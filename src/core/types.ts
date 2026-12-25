@@ -64,18 +64,6 @@ export type ActionResult =
 
 export type PlayMode = "levels" | "daily" | "random";
 
-export interface CompletionRecord {
-	seed: string;
-	size: number;
-	moves: number;
-	mistakes: number;
-	completedAt: string;
-	isDaily?: boolean;
-	dateKey?: string;
-	mode?: PlayMode;
-	level?: number;
-}
-
 export interface SavedActiveGame {
 	seed: string;
 	board: CellStateId[][];

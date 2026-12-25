@@ -8,7 +8,6 @@ import {
 import { isValidGridSize } from "../core/prng";
 import {
 	DEFAULT_GRID_SIZE,
-	type CompletionRecord,
 	type DailyRecord,
 	type GameSettings,
 	type PlayMode,
@@ -17,7 +16,6 @@ import {
 } from "../core/types";
 
 const STORAGE_KEYS = {
-	history: "fillup:v1:history",
 	active: "fillup:v1:active",
 	activeLevel: "fillup:v1:activeLevel",
 	levelChain: "fillup:v1:levelChain",
@@ -89,8 +87,6 @@ export function recordLevelCompletionProof(completion: {
 	return getCurrentLevelFromChain(nextChain);
 }
 
-const MAX_HISTORY_ENTRIES = 500;
-
 export const DEFAULT_SETTINGS: GameSettings = {
 	defaultSize: DEFAULT_GRID_SIZE,
 	autoMarkCompleted: true,
@@ -115,81 +111,6 @@ function writeJson<T>(key: string, value: T): void {
 	} catch {
 		// Ignore quota/private-mode storage failures gracefully
 	}
-}
-
-export function loadHistory(): CompletionRecord[] {
-	const data = readJson<unknown>(STORAGE_KEYS.history, []);
-	if (Array.isArray(data)) {
-		return data as CompletionRecord[];
-	}
-	return [];
-}
-
-export function recordCompletion(entry: CompletionRecord): void {
-	const history = loadHistory();
-	history.unshift(entry);
-	if (history.length > MAX_HISTORY_ENTRIES) {
-		history.length = MAX_HISTORY_ENTRIES;
-	}
-	writeJson(STORAGE_KEYS.history, history);
-}
-
-export function clearHistory(): void {
-	writeJson(STORAGE_KEYS.history, []);
-}
-
-export function getBestForSeed(seed: string): CompletionRecord | undefined {
-	const matches = loadHistory().filter((r) => r.seed === seed && !r.isDaily);
-	if (matches.length === 0) {
-		return undefined;
-	}
-	matches.sort((a, b) => {
-		if (a.mistakes !== b.mistakes) {
-			return a.mistakes - b.mistakes;
-		}
-		return a.moves - b.moves;
-	});
-	return matches[0];
-}
-
-export interface AggregateStats {
-	totalPlayed: number;
-	perfectWins: number;
-	avgMoves: number;
-	avgMistakes: number;
-}
-
-export function listLevelHistory(): CompletionRecord[] {
-	return loadHistory().filter(
-		(r) => !r.isDaily && (r.mode === "levels" || typeof r.level === "number")
-	);
-}
-
-export function listRandomHistory(): CompletionRecord[] {
-	return loadHistory().filter(
-		(r) => !r.isDaily && r.mode !== "levels" && typeof r.level !== "number"
-	);
-}
-
-export function getStatsForRecords(
-	history: CompletionRecord[]
-): AggregateStats {
-	if (history.length === 0) {
-		return { totalPlayed: 0, perfectWins: 0, avgMoves: 0, avgMistakes: 0 };
-	}
-	const totalMoves = history.reduce((sum, r) => sum + r.moves, 0);
-	const totalMistakes = history.reduce((sum, r) => sum + r.mistakes, 0);
-	const perfectWins = history.filter((r) => r.mistakes === 0).length;
-	return {
-		totalPlayed: history.length,
-		perfectWins,
-		avgMoves: Math.round((totalMoves / history.length) * 10) / 10,
-		avgMistakes: Math.round((totalMistakes / history.length) * 10) / 10,
-	};
-}
-
-export function getAggregateStats(): AggregateStats {
-	return getStatsForRecords(listRandomHistory());
 }
 
 export function loadActiveGame(): SavedActiveGame | null {

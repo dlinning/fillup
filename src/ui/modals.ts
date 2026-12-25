@@ -1,20 +1,13 @@
 import { formatTimeUntilNextDaily } from "../core/daily";
 import {
 	GRID_SIZES,
-	type CompletionRecord,
 	type DailyRecord,
 	type GameSettings,
 	type GridSize,
 	type PlayMode,
 	type ThemePreference,
 } from "../core/types";
-import {
-	computeDailyStreak,
-	getStatsForRecords,
-	listDailyScores,
-	listLevelHistory,
-	listRandomHistory,
-} from "../storage/localStore";
+import { computeDailyStreak, listDailyScores } from "../storage/localStore";
 import { icons } from "./icons";
 
 function createDialog(
@@ -111,19 +104,13 @@ export interface SeedModalOptions {
 
 export interface HistoryModalOptions {
 	todayKey: string;
-	currentLevel: number;
-	onReplaySeed: (seed: string) => void;
 }
 
 export function openHistoryModal(opts: HistoryModalOptions): void {
-	const dialog = createDialog("History & Scores", "modal-history");
+	const dialog = createDialog("Daily History", "modal-history");
 	const body = dialog.querySelector(".modal-body")!;
 	const dailyScores = listDailyScores();
 	const streak = computeDailyStreak(opts.todayKey);
-	const levelHistory = listLevelHistory();
-	const levelStats = getStatsForRecords(levelHistory);
-	const randomHistory = listRandomHistory();
-	const randomStats = getStatsForRecords(randomHistory);
 
 	const renderDailyRow = (r: DailyRecord): string => `
 		<div class="history-row">
@@ -138,112 +125,20 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 		</div>
 	`;
 
-	const renderLevelRow = (r: CompletionRecord): string => `
-		<div class="history-row">
-			<div>
-				<div class="history-primary">Level ${r.level ?? "?"}</div>
-				<div class="history-sub">${r.size}×${r.size} · ${new Date(r.completedAt).toLocaleDateString()}</div>
-			</div>
-			<div class="history-metrics">
-				<span>${r.moves} moves</span>
-				<span class="${r.mistakes === 0 ? "metric-perfect" : "metric-mistake"}">${r.mistakes} ${r.mistakes === 1 ? "mistake" : "mistakes"}</span>
-			</div>
-		</div>
-	`;
-
-	const renderRandomRow = (r: CompletionRecord): string => `
-		<button type="button" class="history-row history-row-btn" data-replay-seed="${escapeHtml(r.seed)}">
-			<div>
-				<div class="history-primary">${escapeHtml(r.seed)}</div>
-				<div class="history-sub">${r.size}×${r.size} · ${new Date(r.completedAt).toLocaleDateString()}</div>
-			</div>
-			<div class="history-metrics">
-				<span>${r.moves} moves</span>
-				<span class="${r.mistakes === 0 ? "metric-perfect" : "metric-mistake"}">${r.mistakes} ${r.mistakes === 1 ? "mistake" : "mistakes"}</span>
-			</div>
-		</button>
-	`;
-
 	let dailyListHtml = `<p class="empty-note">No daily scores yet. Complete today's Daily Puzzle to log your first score.</p>`;
 	if (dailyScores.length > 0) {
 		dailyListHtml = dailyScores.map(renderDailyRow).join("");
 	}
 
-	let levelListHtml = `<p class="empty-note">No levels completed yet.</p>`;
-	if (levelHistory.length > 0) {
-		levelListHtml = levelHistory.slice(0, 50).map(renderLevelRow).join("");
-	}
-
-	let randomListHtml = `<p class="empty-note">No random puzzles completed yet.</p>`;
-	if (randomHistory.length > 0) {
-		randomListHtml = randomHistory.slice(0, 50).map(renderRandomRow).join("");
-	}
-
 	body.innerHTML = `
-		<div class="tabs" role="tablist">
-			<button type="button" class="tab is-active" role="tab" aria-selected="true" data-tab="levels">Levels</button>
-			<button type="button" class="tab" role="tab" aria-selected="false" data-tab="daily">Daily</button>
-			<button type="button" class="tab" role="tab" aria-selected="false" data-tab="random">Random</button>
+		<div class="stats-grid">
+			<div class="stat-box"><div class="stat-value">${dailyScores.length}</div><div class="stat-label">Completed</div></div>
+			<div class="stat-box"><div class="stat-value">${streak}</div><div class="stat-label">Day Streak</div></div>
 		</div>
-		<div class="tab-panel" data-panel="levels">
-			<div class="stats-grid">
-				<div class="stat-box"><div class="stat-value">${levelStats.totalPlayed}</div><div class="stat-label">Completed</div></div>
-				<div class="stat-box"><div class="stat-value">${opts.currentLevel}</div><div class="stat-label">Current Level</div></div>
-				<div class="stat-box"><div class="stat-value">${levelStats.avgMoves}</div><div class="stat-label">Avg Moves</div></div>
-			</div>
-			<div class="history-list">
-				${levelListHtml}
-			</div>
-		</div>
-		<div class="tab-panel" data-panel="daily" hidden>
-			<div class="stats-grid">
-				<div class="stat-box"><div class="stat-value">${dailyScores.length}</div><div class="stat-label">Completed</div></div>
-				<div class="stat-box"><div class="stat-value">${streak}</div><div class="stat-label">Day Streak</div></div>
-			</div>
-			<div class="history-list">
-				${dailyListHtml}
-			</div>
-		</div>
-		<div class="tab-panel" data-panel="random" hidden>
-			<div class="stats-grid">
-				<div class="stat-box"><div class="stat-value">${randomStats.totalPlayed}</div><div class="stat-label">Solved</div></div>
-				<div class="stat-box"><div class="stat-value">${randomStats.perfectWins}</div><div class="stat-label">0 Mistakes</div></div>
-				<div class="stat-box"><div class="stat-value">${randomStats.avgMoves}</div><div class="stat-label">Avg Moves</div></div>
-			</div>
-			<div class="history-list">
-				${randomListHtml}
-			</div>
+		<div class="history-list">
+			${dailyListHtml}
 		</div>
 	`;
-
-	const tabs = body.querySelectorAll<HTMLButtonElement>(".tab");
-	const panels = body.querySelectorAll<HTMLElement>(".tab-panel");
-	tabs.forEach((tab) => {
-		tab.addEventListener("click", () => {
-			const target = tab.dataset.tab;
-			tabs.forEach((t) => {
-				const active = t.dataset.tab === target;
-				t.classList.toggle("is-active", active);
-				t.setAttribute("aria-selected", String(active));
-			});
-			panels.forEach((p) => {
-				p.hidden = p.dataset.panel !== target;
-			});
-		});
-	});
-
-	body
-		.querySelectorAll<HTMLButtonElement>("[data-replay-seed]")
-		.forEach((btn) => {
-			btn.addEventListener("click", () => {
-				const seed = btn.dataset.replaySeed;
-				if (!seed) {
-					return;
-				}
-				dialog.close();
-				opts.onReplaySeed(seed);
-			});
-		});
 
 	dialog.showModal();
 }
@@ -252,7 +147,6 @@ export interface SettingsModalOptions {
 	settings: GameSettings;
 	resolvedTheme: ThemePreference;
 	onChange: (next: GameSettings) => void;
-	onClearHistory: () => void;
 }
 
 export function openSettingsModal(opts: SettingsModalOptions): void {
@@ -285,9 +179,6 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 			</div>
 			<input type="checkbox" id="opt-automark" ${current.autoMarkCompleted ? "checked" : ""} />
 		</label>
-		<div class="modal-actions">
-			<button type="button" class="btn btn-danger" id="btn-clear-history">Clear Puzzle History</button>
-		</div>
 	`;
 
 	body
@@ -329,19 +220,6 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 			current.autoMarkCompleted = (e.target as HTMLInputElement).checked;
 			opts.onChange({ ...current });
 		});
-
-	const clearBtn = body.querySelector<HTMLButtonElement>("#btn-clear-history")!;
-	let armed = false;
-	clearBtn.addEventListener("click", () => {
-		if (!armed) {
-			armed = true;
-			clearBtn.textContent = "Click again to confirm";
-			return;
-		}
-		opts.onClearHistory();
-		clearBtn.textContent = "History cleared";
-		clearBtn.disabled = true;
-	});
 
 	dialog.showModal();
 }
@@ -443,7 +321,6 @@ export interface VictoryModalOptions {
 	size: number;
 	moves: number;
 	mistakes: number;
-	best?: CompletionRecord;
 	onShare: () => void;
 	onPrimaryAction: () => void;
 }

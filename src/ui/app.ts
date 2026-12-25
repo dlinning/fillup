@@ -19,8 +19,6 @@ import {
 } from "../core/types";
 import {
 	clearActiveLevel,
-	clearHistory,
-	getBestForSeed,
 	hasSeenHowToPlay,
 	loadActiveGame,
 	loadActiveLevel,
@@ -29,7 +27,6 @@ import {
 	loadLastMode,
 	loadSettings,
 	markHowToPlaySeen,
-	recordCompletion,
 	recordLevelCompletionProof,
 	saveActiveGame,
 	saveActiveLevel,
@@ -283,8 +280,6 @@ export class FillupApp {
 			this.dailyInfo = getDailyPuzzleInfo();
 			openHistoryModal({
 				todayKey: this.dailyInfo.dateKey,
-				currentLevel: this.currentLevel,
-				onReplaySeed: (seed) => this.loadRandomSeed(seed),
 			});
 		});
 		this.root.querySelector("#btn-settings")?.addEventListener("click", () => {
@@ -296,10 +291,6 @@ export class FillupApp {
 					this.settings = next;
 					saveSettings(next);
 					this.applyTheme();
-				},
-				onClearHistory: () => {
-					clearHistory();
-					this.showToast("Puzzle history cleared");
 				},
 			});
 		});
@@ -680,28 +671,8 @@ export class FillupApp {
 				mistakeMarkKeys: [...this.session.mistakeMarkKeys],
 				completedAt,
 			});
-			recordCompletion({
-				seed: puzzle.seed,
-				size: puzzle.size,
-				moves,
-				mistakes,
-				completedAt,
-				isDaily: true,
-				dateKey: this.dailyInfo.dateKey,
-				mode: "daily",
-			});
 			this.updateDailyMenuState();
 		} else if (completedMode === "levels") {
-			recordCompletion({
-				seed: puzzle.seed,
-				size: puzzle.size,
-				moves,
-				mistakes,
-				completedAt,
-				isDaily: false,
-				mode: "levels",
-				level: this.activeLevelNumber,
-			});
 			this.currentLevel = recordLevelCompletionProof({
 				level: this.activeLevelNumber,
 				seed: puzzle.seed,
@@ -710,22 +681,10 @@ export class FillupApp {
 			});
 			clearActiveLevel();
 			this.updateNextLevelState();
-		} else {
-			recordCompletion({
-				seed: puzzle.seed,
-				size: puzzle.size,
-				moves,
-				mistakes,
-				completedAt,
-				isDaily: false,
-				mode: "random",
-			});
 		}
 
 		const dateKey =
 			completedMode === "daily" ? this.dailyInfo.dateKey : undefined;
-		const best =
-			completedMode === "random" ? getBestForSeed(puzzle.seed) : undefined;
 
 		window.setTimeout(() => {
 			openVictoryModal({
@@ -736,7 +695,6 @@ export class FillupApp {
 				size: puzzle.size,
 				moves,
 				mistakes,
-				best,
 				onShare: () =>
 					this.copyText(
 						this.formatShareText(
