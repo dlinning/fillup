@@ -321,7 +321,7 @@ export interface VictoryModalOptions {
 	size: number;
 	moves: number;
 	mistakes: number;
-	onShare: () => void;
+	onShare?: () => void;
 	onPrimaryAction: () => void;
 }
 
@@ -349,6 +349,10 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 
 	const primaryLabel = opts.mode === "random" ? "New Puzzle" : "Next Level";
 	const primaryIcon = opts.mode === "random" ? icons.shuffle : icons.arrowRight;
+	const shareBtnHtml =
+		opts.mode === "daily" && opts.onShare
+			? `<button type="button" class="btn" data-action="share">${icons.share}<span>Share Result</span></button>`
+			: "";
 
 	body.innerHTML = `
 		<div class="victory-badge">${escapeHtml(badge)}</div>
@@ -359,14 +363,16 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 		</div>
 		${subNote}
 		<div class="modal-actions">
-			<button type="button" class="btn" data-action="share">${icons.share}<span>Copy Result</span></button>
+			${shareBtnHtml}
 			<button type="button" class="btn btn-primary" data-action="new">${primaryIcon}<span>${primaryLabel}</span></button>
 		</div>
 	`;
 
-	body
-		.querySelector('[data-action="share"]')
-		?.addEventListener("click", () => opts.onShare());
+	if (opts.mode === "daily" && opts.onShare) {
+		body
+			.querySelector('[data-action="share"]')
+			?.addEventListener("click", () => opts.onShare!());
+	}
 	body.querySelector('[data-action="new"]')?.addEventListener("click", () => {
 		dialog.close();
 		opts.onPrimaryAction();

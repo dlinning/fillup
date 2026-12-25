@@ -102,13 +102,10 @@ export class FillupApp {
 					return;
 				}
 				this.copyText(
-					this.formatShareText(
-						"daily",
-						this.session.puzzle.seed,
+					this.formatDailyShareText(
+						this.dailyInfo.dateKey,
 						this.session.moves,
 						this.session.mistakes,
-						this.dailyInfo.dateKey,
-						undefined,
 						this.session.completedRegionOrder,
 						this.session.regionMistakes
 					),
@@ -525,13 +522,10 @@ export class FillupApp {
 				mistakes: existing.mistakes,
 				onShare: () =>
 					this.copyText(
-						this.formatShareText(
-							"daily",
-							existing.seed,
+						this.formatDailyShareText(
+							existing.dateKey,
 							existing.moves,
 							existing.mistakes,
-							existing.dateKey,
-							undefined,
 							existing.completedRegionOrder,
 							existing.regionMistakes
 						),
@@ -695,20 +689,20 @@ export class FillupApp {
 				size: puzzle.size,
 				moves,
 				mistakes,
-				onShare: () =>
-					this.copyText(
-						this.formatShareText(
-							completedMode,
-							puzzle.seed,
-							moves,
-							mistakes,
-							dateKey,
-							completedLevel,
-							this.session.completedRegionOrder,
-							this.session.regionMistakes
-						),
-						"Result copied"
-					),
+				onShare:
+					completedMode === "daily"
+						? () =>
+								this.copyText(
+									this.formatDailyShareText(
+										dateKey ?? "",
+										moves,
+										mistakes,
+										this.session.completedRegionOrder,
+										this.session.regionMistakes
+									),
+									"Daily result copied"
+								)
+						: undefined,
 				onPrimaryAction: () => {
 					if (completedMode === "random") {
 						this.startRandomPuzzle(this.settings.defaultSize);
@@ -843,36 +837,24 @@ export class FillupApp {
 		window.history.replaceState(null, "", url.toString());
 	}
 
-	private formatShareText(
-		mode: PlayMode,
-		seed: string,
+	private formatDailyShareText(
+		dateKey: string,
 		moves: number,
 		mistakes: number,
-		dateKey?: string,
-		level?: number,
 		completedRegionOrder?: number[],
 		regionMistakes?: Record<number, number>
 	): string {
-		let mistakeLabel = "mistakes";
-		if (mistakes === 1) {
-			mistakeLabel = "mistake";
+		const mistakeLabel = mistakes === 1 ? "mistake" : "mistakes";
+		const strip = formatContainerCompletionStrip(
+			completedRegionOrder ?? [],
+			regionMistakes ?? {}
+		);
+		const lines = [`Fillup Daily (${dateKey})`];
+		if (strip) {
+			lines.push(strip);
 		}
-		if (mode === "daily") {
-			const strip = formatContainerCompletionStrip(
-				completedRegionOrder ?? [],
-				regionMistakes ?? {}
-			);
-			const lines = [`Fillup Daily (${dateKey ?? ""})`];
-			if (strip) {
-				lines.push(strip);
-			}
-			lines.push(`${moves} moves · ${mistakes} ${mistakeLabel}`);
-			return lines.join("\n");
-		}
-		if (mode === "levels") {
-			return `Fillup Level ${level ?? ""}\n${moves} moves · ${mistakes} ${mistakeLabel}`;
-		}
-		return `Fillup · Seed ${seed}\n${moves} moves · ${mistakes} ${mistakeLabel}`;
+		lines.push(`${moves} moves · ${mistakes} ${mistakeLabel}`);
+		return lines.join("\n");
 	}
 
 	private async copyText(text: string, label: string): Promise<void> {
