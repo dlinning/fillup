@@ -227,6 +227,11 @@ button:disabled {
 	color: var(--accent);
 }
 
+.daily-top-btn.is-done {
+	border-color: var(--complete-color);
+	color: var(--complete-color);
+}
+
 /* HUD bar */
 .hud-bar {
 	display: grid;

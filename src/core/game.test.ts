@@ -3,6 +3,7 @@ import {
 	applyFill,
 	applyMark,
 	createGameSession,
+	formatContainerCompletionStrip,
 	serializeSession,
 } from "./game";
 import { buildRegions } from "./rules";
@@ -128,5 +129,44 @@ describe("game session", () => {
 		expect(restored.board).toEqual(session.board);
 		expect(restored.moves).toBe(1);
 		expect(restored.mistakes).toBe(0);
+	});
+
+	it("tracks container mistakes and completion order for spoiler-free sharing", () => {
+		const puzzle = makeUniqueTestPuzzle();
+		const session = createGameSession(puzzle);
+
+		// 1 mistake in region 0
+		applyFill(session, 0, 0);
+		// 2 mistakes in region 1
+		applyMark(session, 1, 0);
+		applyMark(session, 1, 1);
+
+		expect(session.regionMistakes).toEqual({ 0: 1, 1: 2 });
+		expect(session.completedRegionOrder).toEqual([]);
+
+		// Solve region 0 first by marking both cells
+		applyMark(session, 0, 0);
+		applyMark(session, 0, 1);
+		expect(session.completedRegionOrder).toEqual([0]);
+
+		// Solve region 1 next
+		applyFill(session, 1, 0);
+		expect(session.solved).toBe(true);
+		expect(session.completedRegionOrder).toEqual([0, 1]);
+
+		const saved = serializeSession(session);
+		const restored = createGameSession(puzzle, saved);
+		expect(restored.regionMistakes).toEqual({ 0: 1, 1: 2 });
+		expect(restored.completedRegionOrder).toEqual([0, 1]);
+
+		expect(
+			formatContainerCompletionStrip(
+				restored.completedRegionOrder,
+				restored.regionMistakes
+			)
+		).toBe("🟧🟥");
+		expect(formatContainerCompletionStrip([0, 1, 2], { 1: 1, 2: 3 })).toBe(
+			"🟦🟧🟥"
+		);
 	});
 });

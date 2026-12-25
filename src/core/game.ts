@@ -19,6 +19,8 @@ export interface GameSession {
 	board: CellState[][];
 	moves: number;
 	mistakes: number;
+	regionMistakes: Record<number, number>;
+	completedRegionOrder: number[];
 	solved: boolean;
 }
 
@@ -38,9 +40,51 @@ function findRegionAt(
 	return puzzle.regions.find((r) => r.id === id);
 }
 
+function recordRegionMistake(session: GameSession, regionId: number): void {
+	session.regionMistakes[regionId] =
+		(session.regionMistakes[regionId] ?? 0) + 1;
+}
+
+function updateCompletedRegions(session: GameSession): void {
+	const seen = new Set(session.completedRegionOrder);
+	for (const region of session.puzzle.regions) {
+		if (seen.has(region.id)) {
+			continue;
+		}
+		const allResolved = region.cells.every(
+			(cell) => session.board[cell.row]?.[cell.col] !== "unknown"
+		);
+		if (allResolved || session.solved) {
+			session.completedRegionOrder.push(region.id);
+			seen.add(region.id);
+		}
+	}
+}
+
+export function formatContainerCompletionStrip(
+	completedRegionOrder: number[],
+	regionMistakes: Record<number, number>
+): string {
+	return completedRegionOrder
+		.map((id) => {
+			const count = regionMistakes[id] ?? 0;
+			if (count === 0) {
+				return "🟦";
+			}
+			if (count === 1) {
+				return "🟧";
+			}
+			return "🟥";
+		})
+		.join("");
+}
+
 export function createGameSession(
 	puzzle: Puzzle,
-	saved?: Pick<SavedActiveGame, "board" | "moves" | "mistakes">
+	saved?: Pick<
+		SavedActiveGame,
+		"board" | "moves" | "mistakes" | "regionMistakes" | "completedRegionOrder"
+	>
 ): GameSession {
 	const isValidSaved =
 		saved &&
@@ -50,10 +94,18 @@ export function createGameSession(
 	let board = createEmptyBoard(puzzle.size);
 	let moves = 0;
 	let mistakes = 0;
+	let regionMistakes: Record<number, number> = {};
+	let completedRegionOrder: number[] = [];
 	if (isValidSaved) {
 		board = cloneBoard(saved.board);
 		moves = saved.moves;
 		mistakes = saved.mistakes;
+		if (saved.regionMistakes) {
+			regionMistakes = { ...saved.regionMistakes };
+		}
+		if (Array.isArray(saved.completedRegionOrder)) {
+			completedRegionOrder = [...saved.completedRegionOrder];
+		}
 	}
 
 	return {
@@ -61,6 +113,8 @@ export function createGameSession(
 		board,
 		moves,
 		mistakes,
+		regionMistakes,
+		completedRegionOrder,
 		solved: isBoardSolved(board, puzzle),
 	};
 }
@@ -71,6 +125,8 @@ export function serializeSession(session: GameSession): SavedActiveGame {
 		board: cloneBoard(session.board),
 		moves: session.moves,
 		mistakes: session.mistakes,
+		regionMistakes: { ...session.regionMistakes },
+		completedRegionOrder: [...session.completedRegionOrder],
 		updatedAt: new Date().toISOString(),
 	};
 }
@@ -126,6 +182,7 @@ export function applyFill(
 	if (isInvalid) {
 		session.moves += 1;
 		session.mistakes += 1;
+		recordRegionMistake(session, region.id);
 		return {
 			kind: "mistake",
 			attempt: "fill",
@@ -157,6 +214,7 @@ export function applyFill(
 	}
 
 	session.solved = isBoardSolved(session.board, session.puzzle);
+	updateCompletedRegions(session);
 
 	return {
 		kind: "filled",
@@ -207,6 +265,10 @@ export function applyMark(
 	if (isInvalid) {
 		session.moves += 1;
 		session.mistakes += 1;
+		const regionId = session.puzzle.regionGrid[row]?.[col];
+		if (regionId !== undefined) {
+			recordRegionMistake(session, regionId);
+		}
 		return {
 			kind: "mistake",
 			attempt: "mark",
@@ -219,6 +281,7 @@ export function applyMark(
 		targetRow[col] = "marked";
 	}
 	session.moves += 1;
+	updateCompletedRegions(session);
 
 	return { kind: "marked", cell: { row, col }, value: true };
 }
@@ -227,5 +290,7 @@ export function resetSession(session: GameSession): void {
 	session.board = createEmptyBoard(session.puzzle.size);
 	session.moves = 0;
 	session.mistakes = 0;
+	session.regionMistakes = {};
+	session.completedRegionOrder = [];
 	session.solved = false;
 }

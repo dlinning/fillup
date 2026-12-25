@@ -3,6 +3,7 @@ import {
 	applyFill,
 	applyMark,
 	createGameSession,
+	formatContainerCompletionStrip,
 	serializeSession,
 	type GameSession,
 } from "../core/game";
@@ -12,10 +13,12 @@ import type { GameSettings, GridSize, ThemePreference } from "../core/types";
 import {
 	clearHistory,
 	getBestForSeed,
+	hasSeenHowToPlay,
 	loadActiveGame,
 	loadDailyRecord,
 	loadLastMode,
 	loadSettings,
+	markHowToPlaySeen,
 	recordCompletion,
 	saveActiveGame,
 	saveDailyRecord,
@@ -64,9 +67,31 @@ export class FillupApp {
 			onCellAction: (r, c, action) => this.handleAction(r, c, action),
 			getCellState: (r, c) => this.session.board[r]?.[c],
 			onNewPuzzle: () => this.startRandomFreePlay(this.settings.defaultSize),
+			onShareResult: () => {
+				if (this.mode !== "daily" || !this.session.solved) {
+					return;
+				}
+				this.copyText(
+					this.formatShareText(
+						true,
+						this.session.puzzle.seed,
+						this.session.moves,
+						this.session.mistakes,
+						this.dailyInfo.dateKey,
+						this.session.completedRegionOrder,
+						this.session.regionMistakes
+					),
+					"Daily result copied"
+				);
+			},
 		});
 
 		this.bootstrapInitialPuzzle();
+
+		if (!hasSeenHowToPlay()) {
+			markHowToPlaySeen();
+			openHowToPlayModal();
+		}
 	}
 
 	private buildShell(): void {
@@ -286,6 +311,8 @@ export class FillupApp {
 					board: existing.board,
 					moves: existing.moves,
 					mistakes: existing.mistakes,
+					regionMistakes: existing.regionMistakes,
+					completedRegionOrder: existing.completedRegionOrder,
 				});
 				this.syncUrlSeed(null);
 				this.renderAll();
@@ -329,7 +356,9 @@ export class FillupApp {
 							existing.seed,
 							existing.moves,
 							existing.mistakes,
-							existing.dateKey
+							existing.dateKey,
+							existing.completedRegionOrder,
+							existing.regionMistakes
 						),
 						"Daily result copied"
 					),
@@ -402,7 +431,7 @@ export class FillupApp {
 		this.persistCurrent();
 
 		if (this.session.solved) {
-			this.renderer.setSolved(true);
+			this.renderer.setSolved(true, this.mode === "daily");
 			this.handleVictory();
 		}
 	}
@@ -420,6 +449,8 @@ export class FillupApp {
 				board: this.session.board,
 				moves,
 				mistakes,
+				regionMistakes: { ...this.session.regionMistakes },
+				completedRegionOrder: [...this.session.completedRegionOrder],
 				completedAt,
 			});
 			recordCompletion({
@@ -468,7 +499,9 @@ export class FillupApp {
 							puzzle.seed,
 							moves,
 							mistakes,
-							dateKey
+							dateKey,
+							this.session.completedRegionOrder,
+							this.session.regionMistakes
 						),
 						"Result copied"
 					),
@@ -493,6 +526,8 @@ export class FillupApp {
 				board: this.session.board,
 				moves: this.session.moves,
 				mistakes: this.session.mistakes,
+				regionMistakes: { ...this.session.regionMistakes },
+				completedRegionOrder: [...this.session.completedRegionOrder],
 				completedAt,
 			});
 		} else {
@@ -502,7 +537,7 @@ export class FillupApp {
 
 	private renderAll(): void {
 		this.renderer.renderPuzzle(this.session.puzzle, this.session.board);
-		this.renderer.setSolved(this.session.solved);
+		this.renderer.setSolved(this.session.solved, this.mode === "daily");
 		let modeText = "Free Play";
 		if (this.mode === "daily") {
 			modeText = `Daily · ${this.dailyInfo.dateKey}`;
@@ -517,12 +552,17 @@ export class FillupApp {
 		this.dailyInfo = getDailyPuzzleInfo();
 		const daily = loadDailyRecord(this.dailyInfo.dateKey);
 		const completed = daily?.status === "completed";
-		this.topDailyBtn.hidden = completed;
+		this.topDailyBtn.hidden = false;
 		this.topDailyBtn.classList.toggle("is-active", this.mode === "daily");
-		this.menuDailyBtn.disabled = completed;
+		this.topDailyBtn.classList.toggle("is-done", completed);
+		this.menuDailyBtn.disabled = false;
 		if (completed) {
-			this.menuDailyBtn.innerHTML = `${icons.check}<span>Daily Puzzle</span>`;
+			this.topDailyBtn.innerHTML = `${icons.check}<span>Daily Result</span>`;
+			this.topDailyBtn.setAttribute("aria-label", "View Daily Result");
+			this.menuDailyBtn.innerHTML = `${icons.check}<span>Daily Result</span>`;
 		} else {
+			this.topDailyBtn.innerHTML = `${icons.calendar}<span>Daily Puzzle</span>`;
+			this.topDailyBtn.setAttribute("aria-label", "Daily Puzzle");
 			this.menuDailyBtn.innerHTML = `${icons.calendar}<span>Daily Puzzle</span>`;
 		}
 	}
@@ -548,12 +588,27 @@ export class FillupApp {
 		seed: string,
 		moves: number,
 		mistakes: number,
-		dateKey?: string
+		dateKey?: string,
+		completedRegionOrder?: number[],
+		regionMistakes?: Record<number, number>
 	): string {
-		if (isDaily) {
-			return `Fillup Daily (${dateKey ?? ""}) · 7×7\n${moves} moves · ${mistakes} ${mistakes === 1 ? "mistake" : "mistakes"}`;
+		let mistakeLabel = "mistakes";
+		if (mistakes === 1) {
+			mistakeLabel = "mistake";
 		}
-		return `Fillup · Seed ${seed}\n${moves} moves · ${mistakes} ${mistakes === 1 ? "mistake" : "mistakes"}`;
+		if (isDaily) {
+			const strip = formatContainerCompletionStrip(
+				completedRegionOrder ?? [],
+				regionMistakes ?? {}
+			);
+			const lines = [`Fillup Daily (${dateKey ?? ""}) · 7×7`];
+			if (strip) {
+				lines.push(strip);
+			}
+			lines.push(`${moves} moves · ${mistakes} ${mistakeLabel}`);
+			return lines.join("\n");
+		}
+		return `Fillup · Seed ${seed}\n${moves} moves · ${mistakes} ${mistakeLabel}`;
 	}
 
 	private async copyText(text: string, label: string): Promise<void> {

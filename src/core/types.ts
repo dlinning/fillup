@@ -66,6 +66,8 @@ export interface SavedActiveGame {
 	board: CellState[][];
 	moves: number;
 	mistakes: number;
+	regionMistakes?: Record<number, number>;
+	completedRegionOrder?: number[];
 	updatedAt: string;
 }
 
@@ -77,6 +79,8 @@ export interface DailyRecord {
 	board: CellState[][];
 	moves: number;
 	mistakes: number;
+	regionMistakes?: Record<number, number>;
+	completedRegionOrder?: number[];
 	completedAt?: string;
 }
 

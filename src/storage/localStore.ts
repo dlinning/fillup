@@ -13,7 +13,24 @@ const STORAGE_KEYS = {
 	daily: "fillup:v1:daily",
 	settings: "fillup:v1:settings",
 	lastMode: "fillup:v1:lastMode",
+	seenHowToPlay: "fillup:v1:seenHowToPlay",
 } as const;
+
+export function hasSeenHowToPlay(): boolean {
+	try {
+		return window.localStorage.getItem(STORAGE_KEYS.seenHowToPlay) === "true";
+	} catch {
+		return false;
+	}
+}
+
+export function markHowToPlaySeen(): void {
+	try {
+		window.localStorage.setItem(STORAGE_KEYS.seenHowToPlay, "true");
+	} catch {
+		// ignore
+	}
+}
 
 export type LastPlayMode = "free" | "daily";
 

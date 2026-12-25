@@ -6,6 +6,7 @@ export interface BoardCallbacks {
 	onCellAction: (row: number, col: number, action: "fill" | "mark") => void;
 	getCellState: (row: number, col: number) => CellState | undefined;
 	onNewPuzzle: () => void;
+	onShareResult: () => void;
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -296,6 +297,7 @@ export class BoardRenderer {
 	private colClueUpdaters: Array<(count: number) => void> = [];
 	private waterBodies = new Map<number, { el: SVGGElement; bottomY: number }>();
 	private newPuzzleBtn: HTMLButtonElement | null = null;
+	private shareResultBtn: HTMLButtonElement | null = null;
 	private svgCounter = 0;
 	private dragState: DragState | null = null;
 	private pendingTap: PendingTap | null = null;
@@ -419,13 +421,20 @@ export class BoardRenderer {
 		// Reserved 40px slot below the grid so showing the New button never shifts the board
 		const newSlot = document.createElement("div");
 		newSlot.className = "board-new-slot";
+		const shareBtn = document.createElement("button");
+		shareBtn.type = "button";
+		shareBtn.className = "btn board-share-btn";
+		shareBtn.hidden = true;
+		shareBtn.innerHTML = `${icons.share}<span>Share Result</span>`;
+		shareBtn.addEventListener("click", () => this.callbacks.onShareResult());
 		const newBtn = document.createElement("button");
 		newBtn.type = "button";
 		newBtn.className = "btn btn-primary board-new-btn";
 		newBtn.innerHTML = `${icons.shuffle}<span>New Puzzle</span>`;
 		newBtn.addEventListener("click", () => this.callbacks.onNewPuzzle());
-		newSlot.appendChild(newBtn);
+		newSlot.append(shareBtn, newBtn);
 		boardCard.appendChild(newSlot);
+		this.shareResultBtn = shareBtn;
 		this.newPuzzleBtn = newBtn;
 
 		this.root.replaceChildren(boardCard);
@@ -663,7 +672,7 @@ export class BoardRenderer {
 		}
 	}
 
-	setSolved(solved: boolean): void {
+	setSolved(solved: boolean, isDaily: boolean = false): void {
 		if (!this.newPuzzleBtn) {
 			return;
 		}
@@ -674,6 +683,18 @@ export class BoardRenderer {
 		}
 		this.newPuzzleBtn.tabIndex = tabIndex;
 		this.newPuzzleBtn.setAttribute("aria-hidden", String(!solved));
+
+		if (this.shareResultBtn) {
+			const showShare = solved && isDaily;
+			this.shareResultBtn.hidden = !isDaily;
+			this.shareResultBtn.classList.toggle("is-visible", showShare);
+			let shareTabIndex = -1;
+			if (showShare) {
+				shareTabIndex = 0;
+			}
+			this.shareResultBtn.tabIndex = shareTabIndex;
+			this.shareResultBtn.setAttribute("aria-hidden", String(!showShare));
+		}
 	}
 
 	flashMistake(attempt: "fill" | "mark", cells: CellCoord[]): void {

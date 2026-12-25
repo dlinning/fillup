@@ -267,20 +267,28 @@
 	transform: scale(1);
 }
 
-/* Reserved slot below board so the New button never shifts layout */
+/* Reserved slot below board so the action buttons never shift layout */
 .board-new-slot {
 	min-height: 40px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	gap: 8px;
+	flex-wrap: wrap;
 }
 
-.board-new-btn {
+.board-new-btn,
+.board-share-btn {
 	visibility: hidden;
 	pointer-events: none;
 }
 
-.board-new-btn.is-visible {
+.board-new-btn.is-visible,
+.board-share-btn.is-visible {
 	visibility: visible;
 	pointer-events: auto;
+}
+
+.board-share-btn[hidden] {
+	display: none;
 }
