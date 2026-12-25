@@ -324,8 +324,8 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 		</div>
 		<label class="toggle-row">
 			<div>
-				<strong>Auto-mark X</strong>
-				<p>Mark remaining cells when a row or column hits its number.</p>
+				<strong>Auto-X Remaining</strong>
+				<p>Mark remaining cells when a row or column hits its target number.</p>
 			</div>
 			<input type="checkbox" id="opt-automark" ${current.autoMarkCompleted ? "checked" : ""} />
 		</label>
@@ -418,8 +418,6 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 	let subNote = "";
 	if (opts.isDaily) {
 		subNote = `<p class="victory-note">Daily Score recorded. Come back tomorrow at 12:00:01 AM Central for a new puzzle.</p>`;
-	} else if (opts.best) {
-		subNote = `<p class="victory-note">Personal best for this seed: ${opts.best.moves} moves, ${opts.best.mistakes} mistakes.</p>`;
 	}
 
 	body.innerHTML = `

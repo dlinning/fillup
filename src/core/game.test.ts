@@ -73,12 +73,16 @@ describe("game session", () => {
 		expect(session.solved).toBe(true);
 	});
 
-	it("auto-reverts mistakes and increments both moves and mistakes", () => {
+	it("marks invalid fill as a red X while reverting invalid mark, and increments both moves and mistakes", () => {
 		const session = createGameSession(makeUniqueTestPuzzle());
 
 		const badFill = applyFill(session, 0, 0);
 		expect(badFill.kind).toBe("mistake");
-		expect(session.board[0]![0]).toBe("unknown");
+		if (badFill.kind === "mistake") {
+			expect(badFill.markedCell).toEqual({ row: 0, col: 0 });
+		}
+		expect(session.board[0]![0]).toBe("marked");
+		expect(session.mistakeMarkKeys).toEqual(["0,0"]);
 		expect(session.moves).toBe(1);
 		expect(session.mistakes).toBe(1);
 
@@ -144,8 +148,7 @@ describe("game session", () => {
 		expect(session.regionMistakes).toEqual({ 0: 1, 1: 2 });
 		expect(session.completedRegionOrder).toEqual([]);
 
-		// Solve region 0 first by marking both cells
-		applyMark(session, 0, 0);
+		// Solve region 0 first (cell 0,0 is already marked from the fill mistake)
 		applyMark(session, 0, 1);
 		expect(session.completedRegionOrder).toEqual([0]);
 

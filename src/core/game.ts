@@ -8,6 +8,7 @@ import {
 import { hasConsistentSolution } from "./solver";
 import type {
 	ActionResult,
+	CellCoord,
 	CellState,
 	Puzzle,
 	RegionData,
@@ -21,6 +22,7 @@ export interface GameSession {
 	mistakes: number;
 	regionMistakes: Record<number, number>;
 	completedRegionOrder: number[];
+	mistakeMarkKeys: string[];
 	solved: boolean;
 }
 
@@ -83,7 +85,12 @@ export function createGameSession(
 	puzzle: Puzzle,
 	saved?: Pick<
 		SavedActiveGame,
-		"board" | "moves" | "mistakes" | "regionMistakes" | "completedRegionOrder"
+		| "board"
+		| "moves"
+		| "mistakes"
+		| "regionMistakes"
+		| "completedRegionOrder"
+		| "mistakeMarkKeys"
 	>
 ): GameSession {
 	const isValidSaved =
@@ -96,6 +103,7 @@ export function createGameSession(
 	let mistakes = 0;
 	let regionMistakes: Record<number, number> = {};
 	let completedRegionOrder: number[] = [];
+	let mistakeMarkKeys: string[] = [];
 	if (isValidSaved) {
 		board = cloneBoard(saved.board);
 		moves = saved.moves;
@@ -106,6 +114,9 @@ export function createGameSession(
 		if (Array.isArray(saved.completedRegionOrder)) {
 			completedRegionOrder = [...saved.completedRegionOrder];
 		}
+		if (Array.isArray(saved.mistakeMarkKeys)) {
+			mistakeMarkKeys = [...saved.mistakeMarkKeys];
+		}
 	}
 
 	return {
@@ -115,6 +126,7 @@ export function createGameSession(
 		mistakes,
 		regionMistakes,
 		completedRegionOrder,
+		mistakeMarkKeys,
 		solved: isBoardSolved(board, puzzle),
 	};
 }
@@ -127,6 +139,7 @@ export function serializeSession(session: GameSession): SavedActiveGame {
 		mistakes: session.mistakes,
 		regionMistakes: { ...session.regionMistakes },
 		completedRegionOrder: [...session.completedRegionOrder],
+		mistakeMarkKeys: [...session.mistakeMarkKeys],
 		updatedAt: new Date().toISOString(),
 	};
 }
@@ -183,10 +196,22 @@ export function applyFill(
 		session.moves += 1;
 		session.mistakes += 1;
 		recordRegionMistake(session, region.id);
+		const targetRow = session.board[row];
+		let markedCell: CellCoord | undefined;
+		if (targetRow && targetRow[col] !== "water") {
+			targetRow[col] = "marked";
+			markedCell = { row, col };
+			const key = `${row},${col}`;
+			if (!session.mistakeMarkKeys.includes(key)) {
+				session.mistakeMarkKeys.push(key);
+			}
+			updateCompletedRegions(session);
+		}
 		return {
 			kind: "mistake",
 			attempt: "fill",
 			cells: cellsToFill,
+			markedCell,
 		};
 	}
 
@@ -242,6 +267,8 @@ export function applyMark(
 		if (targetRow) {
 			targetRow[col] = "unknown";
 		}
+		const key = `${row},${col}`;
+		session.mistakeMarkKeys = session.mistakeMarkKeys.filter((k) => k !== key);
 		return { kind: "marked", cell: { row, col }, value: false };
 	}
 
@@ -292,5 +319,6 @@ export function resetSession(session: GameSession): void {
 	session.mistakes = 0;
 	session.regionMistakes = {};
 	session.completedRegionOrder = [];
+	session.mistakeMarkKeys = [];
 	session.solved = false;
 }

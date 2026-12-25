@@ -313,6 +313,7 @@ export class FillupApp {
 					mistakes: existing.mistakes,
 					regionMistakes: existing.regionMistakes,
 					completedRegionOrder: existing.completedRegionOrder,
+					mistakeMarkKeys: existing.mistakeMarkKeys,
 				});
 				this.syncUrlSeed(null);
 				this.renderAll();
@@ -420,13 +421,19 @@ export class FillupApp {
 		}
 
 		if (result.kind === "mistake") {
+			if (result.markedCell) {
+				this.renderer.updateBoard(
+					this.session.board,
+					this.session.mistakeMarkKeys
+				);
+			}
 			this.renderer.flashMistake(result.attempt, result.cells);
 			this.updateHud();
 			this.persistCurrent();
 			return;
 		}
 
-		this.renderer.updateBoard(this.session.board);
+		this.renderer.updateBoard(this.session.board, this.session.mistakeMarkKeys);
 		this.updateHud();
 		this.persistCurrent();
 
@@ -451,6 +458,7 @@ export class FillupApp {
 				mistakes,
 				regionMistakes: { ...this.session.regionMistakes },
 				completedRegionOrder: [...this.session.completedRegionOrder],
+				mistakeMarkKeys: [...this.session.mistakeMarkKeys],
 				completedAt,
 			});
 			recordCompletion({
@@ -528,6 +536,7 @@ export class FillupApp {
 				mistakes: this.session.mistakes,
 				regionMistakes: { ...this.session.regionMistakes },
 				completedRegionOrder: [...this.session.completedRegionOrder],
+				mistakeMarkKeys: [...this.session.mistakeMarkKeys],
 				completedAt,
 			});
 		} else {
@@ -536,7 +545,11 @@ export class FillupApp {
 	}
 
 	private renderAll(): void {
-		this.renderer.renderPuzzle(this.session.puzzle, this.session.board);
+		this.renderer.renderPuzzle(
+			this.session.puzzle,
+			this.session.board,
+			this.session.mistakeMarkKeys
+		);
 		this.renderer.setSolved(this.session.solved, this.mode === "daily");
 		let modeText = "Free Play";
 		if (this.mode === "daily") {

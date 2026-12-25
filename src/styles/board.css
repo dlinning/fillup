@@ -152,11 +152,17 @@
 	transform: scale(1);
 }
 
+.cell.is-marked.is-mistake-mark .cell-mark {
+	color: var(--mistake-color);
+	opacity: 1;
+}
+
 /* Hover preview */
 .cell-preview {
 	position: absolute;
 	inset: 0;
 	z-index: 1;
+	border-radius: 16%;
 	pointer-events: none;
 	opacity: 0;
 	transition: opacity 100ms;
@@ -226,11 +232,11 @@
 @keyframes mistake-flash-fill {
 	0%,
 	100% {
-		background-color: transparent;
+		opacity: 0;
 	}
 	25%,
 	65% {
-		background-color: var(--mistake-flash);
+		opacity: 1;
 	}
 }
 
@@ -250,14 +256,27 @@
 	}
 }
 
+.container-mistake-rect {
+	fill: transparent;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.container-mistake-rect.is-mistake-fill {
+	fill: var(--mistake-flash);
+	animation: mistake-flash-fill 480ms ease-out;
+}
+
+.container-mistake-rect.is-mistake-mark {
+	fill: var(--mistake-bg);
+	opacity: 1;
+}
+
 .cell.cell-mistake-fill {
-	animation:
-		mistake-flash-fill 480ms ease-out,
-		mistake-shake 360ms ease-out;
+	animation: mistake-shake 360ms ease-out;
 }
 
 .cell.cell-mistake-mark {
-	background-color: var(--mistake-bg);
 	animation: mistake-shake 360ms ease-out;
 }
 

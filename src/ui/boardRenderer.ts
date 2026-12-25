@@ -296,6 +296,7 @@ export class BoardRenderer {
 	private rowClueUpdaters: Array<(count: number) => void> = [];
 	private colClueUpdaters: Array<(count: number) => void> = [];
 	private waterBodies = new Map<number, { el: SVGGElement; bottomY: number }>();
+	private mistakeRects = new Map<string, SVGRectElement>();
 	private newPuzzleBtn: HTMLButtonElement | null = null;
 	private shareResultBtn: HTMLButtonElement | null = null;
 	private svgCounter = 0;
@@ -315,7 +316,11 @@ export class BoardRenderer {
 		window.addEventListener("pointercancel", this.boundPointerUp);
 	}
 
-	renderPuzzle(puzzle: Puzzle, board: CellState[][]): void {
+	renderPuzzle(
+		puzzle: Puzzle,
+		board: CellState[][],
+		mistakeMarkKeys: string[] = []
+	): void {
 		this.puzzle = puzzle;
 		this.cellButtons = [];
 		this.rowClueUpdaters = [];
@@ -440,7 +445,7 @@ export class BoardRenderer {
 		this.root.replaceChildren(boardCard);
 		// Position initial water levels immediately without bounce animation
 		backdropSvg.classList.add("no-water-transition");
-		this.updateBoard(board);
+		this.updateBoard(board, mistakeMarkKeys);
 		backdropSvg.getBoundingClientRect();
 		backdropSvg.classList.remove("no-water-transition");
 	}
@@ -453,6 +458,7 @@ export class BoardRenderer {
 		const total = size * CELL_SIZE;
 		const prefix = `fillup-${++this.svgCounter}`;
 		this.waterBodies.clear();
+		this.mistakeRects.clear();
 
 		const backdropSvg = document.createElementNS(SVG_NS, "svg");
 		backdropSvg.setAttribute("class", "container-svg container-svg-backdrop");
@@ -594,6 +600,19 @@ export class BoardRenderer {
 
 			waterBody.append(waterRect, surfaceRect);
 			clipWrapper.appendChild(waterBody);
+
+			// Clipped mistake highlight rects per cell so flashes match container corners
+			for (const cell of region.cells) {
+				const rect = document.createElementNS(SVG_NS, "rect");
+				rect.setAttribute("x", String(cell.col * CELL_SIZE));
+				rect.setAttribute("y", String(cell.row * CELL_SIZE));
+				rect.setAttribute("width", String(CELL_SIZE));
+				rect.setAttribute("height", String(CELL_SIZE));
+				rect.setAttribute("class", "container-mistake-rect");
+				clipWrapper.appendChild(rect);
+				this.mistakeRects.set(`${cell.row},${cell.col}`, rect);
+			}
+
 			waterGroup.appendChild(clipWrapper);
 			this.waterBodies.set(region.id, { el: waterBody, bottomY });
 
@@ -610,11 +629,12 @@ export class BoardRenderer {
 		return { backdropSvg, wallsSvg };
 	}
 
-	updateBoard(board: CellState[][]): void {
+	updateBoard(board: CellState[][], mistakeMarkKeys: string[] = []): void {
 		if (!this.puzzle) {
 			return;
 		}
 		const size = this.puzzle.size;
+		const mistakeMarks = new Set(mistakeMarkKeys);
 
 		// Update single full-width water body per container
 		for (const region of this.puzzle.regions) {
@@ -649,6 +669,10 @@ export class BoardRenderer {
 
 				btn.classList.toggle("is-water", state === "water");
 				btn.classList.toggle("is-marked", state === "marked");
+				btn.classList.toggle(
+					"is-mistake-mark",
+					state === "marked" && mistakeMarks.has(`${r},${c}`)
+				);
 
 				let stateLabel = "empty";
 				if (state === "water") {
@@ -699,10 +723,23 @@ export class BoardRenderer {
 
 	flashMistake(attempt: "fill" | "mark", cells: CellCoord[]): void {
 		let cls = "cell-mistake-mark";
+		let rectCls = "is-mistake-mark";
 		if (attempt === "fill") {
 			cls = "cell-mistake-fill";
+			rectCls = "is-mistake-fill";
 		}
 		for (const { row, col } of cells) {
+			const rect = this.mistakeRects.get(`${row},${col}`);
+			if (rect) {
+				rect.classList.remove("is-mistake-fill", "is-mistake-mark");
+				// Force reflow to replay animation cleanly on repeated mistakes
+				void rect.getBoundingClientRect();
+				rect.classList.add(rectCls);
+				window.setTimeout(() => {
+					rect.classList.remove(rectCls);
+				}, 520);
+			}
+
 			const btn = this.cellButtons[row]?.[col];
 			if (!btn) {
 				continue;

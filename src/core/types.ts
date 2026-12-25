@@ -49,7 +49,12 @@ export type ActionResult =
 			solved: boolean;
 	  }
 	| { kind: "marked"; cell: CellCoord; value: boolean }
-	| { kind: "mistake"; attempt: "fill" | "mark"; cells: CellCoord[] };
+	| {
+			kind: "mistake";
+			attempt: "fill" | "mark";
+			cells: CellCoord[];
+			markedCell?: CellCoord;
+	  };
 
 export interface CompletionRecord {
 	seed: string;
@@ -68,6 +73,7 @@ export interface SavedActiveGame {
 	mistakes: number;
 	regionMistakes?: Record<number, number>;
 	completedRegionOrder?: number[];
+	mistakeMarkKeys?: string[];
 	updatedAt: string;
 }
 
@@ -81,6 +87,7 @@ export interface DailyRecord {
 	mistakes: number;
 	regionMistakes?: Record<number, number>;
 	completedRegionOrder?: number[];
+	mistakeMarkKeys?: string[];
 	completedAt?: string;
 }
 
