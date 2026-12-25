@@ -65,3 +65,31 @@ export function getDailyPuzzleInfo(now: Date = new Date()): DailyPuzzleInfo {
 		size: DAILY_PUZZLE_SIZE,
 	};
 }
+
+function getNextDateKey(dateKey: string): string {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+	if (!match) {
+		throw new Error(`Invalid daily date key: ${dateKey}`);
+	}
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const next = new Date(Date.UTC(year, month - 1, day + 1));
+	const y = String(next.getUTCFullYear()).padStart(4, "0");
+	const m = String(next.getUTCMonth() + 1).padStart(2, "0");
+	const d = String(next.getUTCDate()).padStart(2, "0");
+	return `${y}-${m}-${d}`;
+}
+
+export function formatTimeUntilNextDaily(now: Date = new Date()): string {
+	const todayKey = getDailyDateKey(now);
+	const nextStartMs = Date.parse(getDailyStartIso(getNextDateKey(todayKey)));
+	const remainingSeconds = Math.max(
+		0,
+		Math.floor((nextStartMs - now.getTime()) / 1000)
+	);
+	const hours = Math.floor(remainingSeconds / 3600);
+	const minutes = Math.floor((remainingSeconds % 3600) / 60);
+	const seconds = remainingSeconds % 60;
+	return `${hours}h ${minutes}m ${seconds}s`;
+}

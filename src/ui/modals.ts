@@ -1,4 +1,4 @@
-import { parseSeedInput } from "../core/prng";
+import { formatTimeUntilNextDaily } from "../core/daily";
 import {
 	GRID_SIZES,
 	type CompletionRecord,
@@ -105,84 +105,6 @@ export interface SeedModalOptions {
 	onLoadSeed: (seed: string) => void;
 	onRandomSeed: (size: GridSize) => void;
 	onCopyText: (text: string, label: string) => void;
-}
-
-export function openSeedModal(opts: SeedModalOptions): void {
-	const dialog = createDialog("Puzzle Seed", "modal-seed");
-	const body = dialog.querySelector(".modal-body")!;
-	const shareUrl = `${window.location.origin}${window.location.pathname}?seed=${encodeURIComponent(opts.currentSeed)}`;
-
-	body.innerHTML = `
-		<div class="modal-section">
-			<div class="field-label">Current Seed</div>
-			<div class="seed-display-row">
-				<code class="seed-code-box">${escapeHtml(opts.currentSeed)}</code>
-				<button type="button" class="btn" data-action="copy-seed">${icons.copy}<span>Copy</span></button>
-				<button type="button" class="btn" data-action="copy-url">${icons.share}<span>Share URL</span></button>
-			</div>
-		</div>
-		<form class="modal-section seed-form" novalidate>
-			<label class="field-label" for="seed-input">Load a Seed</label>
-			<div class="seed-input-row">
-				<input id="seed-input" type="text" class="text-input" placeholder="e.g. 7-K9M2PX" autocomplete="off" spellcheck="false" />
-				<button type="submit" class="btn btn-primary">Load</button>
-			</div>
-			<p class="form-error" role="alert" hidden></p>
-		</form>
-		<div class="modal-section">
-			<div class="field-label">New Random Puzzle</div>
-			<div class="size-pills">
-				${GRID_SIZES.map(
-					(s) =>
-						`<button type="button" class="size-pill${s === opts.currentSize ? " is-active" : ""}" data-random-size="${s}">${s}×${s}</button>`
-				).join("")}
-			</div>
-		</div>
-	`;
-
-	body
-		.querySelector('[data-action="copy-seed"]')
-		?.addEventListener("click", () =>
-			opts.onCopyText(opts.currentSeed, "Seed copied")
-		);
-	body
-		.querySelector('[data-action="copy-url"]')
-		?.addEventListener("click", () =>
-			opts.onCopyText(shareUrl, "Share URL copied")
-		);
-
-	const form = body.querySelector<HTMLFormElement>(".seed-form")!;
-	const input = body.querySelector<HTMLInputElement>("#seed-input")!;
-	const errEl = body.querySelector<HTMLParagraphElement>(".form-error")!;
-
-	form.addEventListener("submit", (e) => {
-		e.preventDefault();
-		try {
-			const parsed = parseSeedInput(input.value, opts.currentSize);
-			errEl.hidden = true;
-			dialog.close();
-			opts.onLoadSeed(parsed.seed);
-		} catch (err) {
-			let msg = "Invalid seed.";
-			if (err instanceof Error) {
-				msg = err.message;
-			}
-			errEl.textContent = msg;
-			errEl.hidden = false;
-		}
-	});
-
-	body
-		.querySelectorAll<HTMLButtonElement>("[data-random-size]")
-		.forEach((btn) => {
-			btn.addEventListener("click", () => {
-				const size = Number(btn.dataset.randomSize) as GridSize;
-				dialog.close();
-				opts.onRandomSeed(size);
-			});
-		});
-
-	dialog.showModal();
 }
 
 export interface HistoryModalOptions {
@@ -390,6 +312,36 @@ export function openSettingsModal(opts: SettingsModalOptions): void {
 	dialog.showModal();
 }
 
+export interface ConfirmNewPuzzleModalOptions {
+	onConfirm: () => void;
+}
+
+export function openConfirmNewPuzzleModal(
+	opts: ConfirmNewPuzzleModalOptions
+): void {
+	const dialog = createDialog("Start a new puzzle?", "modal-confirm");
+	const body = dialog.querySelector(".modal-body")!;
+	body.innerHTML = `
+		<p class="confirm-message">You won't be able to come back to this one.</p>
+		<div class="modal-actions">
+			<button type="button" class="btn btn-primary" data-action="confirm">New Puzzle</button>
+			<button type="button" class="btn" data-action="cancel">Cancel</button>
+		</div>
+	`;
+
+	body
+		.querySelector('[data-action="cancel"]')
+		?.addEventListener("click", () => dialog.close());
+	body
+		.querySelector('[data-action="confirm"]')
+		?.addEventListener("click", () => {
+			dialog.close();
+			opts.onConfirm();
+		});
+
+	dialog.showModal();
+}
+
 export interface VictoryModalOptions {
 	isDaily: boolean;
 	dateKey?: string;
@@ -417,7 +369,7 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 
 	let subNote = "";
 	if (opts.isDaily) {
-		subNote = `<p class="victory-note">Daily Score recorded. Come back tomorrow at 12:00:01 AM Central for a new puzzle.</p>`;
+		subNote = `<p class="victory-note">New Daily Puzzle in ${formatTimeUntilNextDaily()}</p>`;
 	}
 
 	body.innerHTML = `

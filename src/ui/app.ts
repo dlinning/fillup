@@ -9,7 +9,12 @@ import {
 } from "../core/game";
 import { generatePuzzle } from "../core/generator";
 import { generateRandomSeed, parseSeedInput } from "../core/prng";
-import type { GameSettings, GridSize, ThemePreference } from "../core/types";
+import {
+	CELL_STATE_IDS,
+	type GameSettings,
+	type GridSize,
+	type ThemePreference,
+} from "../core/types";
 import {
 	clearHistory,
 	getBestForSeed,
@@ -28,6 +33,7 @@ import {
 import { BoardRenderer } from "./boardRenderer";
 import { icons } from "./icons";
 import {
+	openConfirmNewPuzzleModal,
 	openHistoryModal,
 	openHowToPlayModal,
 	openSettingsModal,
@@ -124,7 +130,7 @@ export class FillupApp {
 										${icons.calendar}<span>Daily Puzzle</span>
 									</button>
 									<button type="button" class="menu-item" role="menuitem" id="menu-random">
-										${icons.shuffle}<span>Random Puzzle</span>
+										${icons.shuffle}<span>New Puzzle</span>
 									</button>
 									<hr class="menu-divider" />
 									<button type="button" class="menu-item" role="menuitem" id="menu-help">
@@ -225,7 +231,7 @@ export class FillupApp {
 
 		const newRandom = () => {
 			this.closeMenu();
-			this.startRandomFreePlay(this.settings.defaultSize);
+			this.requestNewRandomPuzzle(this.settings.defaultSize);
 		};
 		this.root
 			.querySelector("#menu-random")
@@ -458,6 +464,28 @@ export class FillupApp {
 		this.persistCurrent();
 		this.syncUrlSeed(null);
 		this.renderAll();
+	}
+
+	private isSessionInProgress(): boolean {
+		if (!this.session || this.session.solved) {
+			return false;
+		}
+		if (this.session.moves > 0 || this.session.mistakes > 0) {
+			return true;
+		}
+		return this.session.board.some((row) =>
+			row.some((cell) => cell !== CELL_STATE_IDS.unknown)
+		);
+	}
+
+	private requestNewRandomPuzzle(size: GridSize): void {
+		if (this.isSessionInProgress()) {
+			openConfirmNewPuzzleModal({
+				onConfirm: () => this.startRandomFreePlay(size),
+			});
+			return;
+		}
+		this.startRandomFreePlay(size);
 	}
 
 	private startRandomFreePlay(size: GridSize): void {

@@ -516,6 +516,13 @@ button:disabled {
 	flex-wrap: wrap;
 }
 
+.confirm-message {
+	margin: 0;
+	font-size: 0.9rem;
+	line-height: 1.45;
+	color: var(--text-secondary);
+}
+
 /* Help modal */
 .help-rules {
 	display: flex;
