@@ -290,7 +290,6 @@ export function applyMark(
 	if (targetRow) {
 		targetRow[col] = CELL_STATE_IDS.marked;
 	}
-	session.moves += 1;
 	updateCompletedRegions(session);
 
 	return { kind: "marked", cell: { row, col }, value: true };

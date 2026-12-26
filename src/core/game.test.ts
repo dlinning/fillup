@@ -127,13 +127,13 @@ describe("game session", () => {
 			value: true,
 		});
 		expect(session.board[1]![0]).toBe(CELL_STATE_IDS.marked);
-		expect(session.moves).toBe(1);
+		expect(session.moves).toBe(0);
 		expect(session.mistakes).toBe(0);
 
 		// Cannot fill the marked cell or another cell in the same region while marked
 		expect(applyFill(session, 1, 0).kind).toBe("noop");
 		expect(applyFill(session, 1, 1).kind).toBe("noop");
-		expect(session.moves).toBe(1);
+		expect(session.moves).toBe(0);
 
 		// Undo the X, then fill succeeds
 		const unmark = applyMark(session, 1, 0);
@@ -145,14 +145,14 @@ describe("game session", () => {
 		expect(session.board[1]![0]).toBe(CELL_STATE_IDS.unknown);
 		expect(applyFill(session, 1, 0).kind).toBe("filled");
 		expect(session.mistakes).toBe(0);
-		expect(session.moves).toBe(2);
+		expect(session.moves).toBe(1);
 	});
 
-	it("does not penalize unmarking an X", () => {
+	it("does not increment moves or penalize marking/unmarking an X", () => {
 		const session = createGameSession(makeUniqueTestPuzzle());
 		const mark = applyMark(session, 0, 0);
 		expect(mark.kind).toBe("marked");
-		expect(session.moves).toBe(1);
+		expect(session.moves).toBe(0);
 
 		const unmark = applyMark(session, 0, 0);
 		expect(unmark).toEqual({
@@ -160,7 +160,7 @@ describe("game session", () => {
 			cell: { row: 0, col: 0 },
 			value: false,
 		});
-		expect(session.moves).toBe(1);
+		expect(session.moves).toBe(0);
 		expect(session.mistakes).toBe(0);
 	});
 
@@ -186,7 +186,7 @@ describe("game session", () => {
 
 		const restored = createGameSession(puzzle, saved);
 		expect(restored.board).toEqual(session.board);
-		expect(restored.moves).toBe(1);
+		expect(restored.moves).toBe(0);
 		expect(restored.mistakes).toBe(0);
 	});
 

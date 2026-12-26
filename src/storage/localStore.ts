@@ -89,8 +89,7 @@ export function recordLevelCompletionProof(completion: {
 
 export const DEFAULT_SETTINGS: GameSettings = {
 	defaultSize: DEFAULT_GRID_SIZE,
-	autoMarkCompleted: true,
-	doubleTapToFill: false,
+	autoMarkCompleted: false,
 };
 
 function readJson<T>(key: string, fallback: T): T {
@@ -227,7 +226,6 @@ export function loadSettings(): GameSettings {
 	return {
 		defaultSize,
 		autoMarkCompleted: saved.autoMarkCompleted,
-		doubleTapToFill: saved.doubleTapToFill,
 		theme: saved.theme,
 	};
 }

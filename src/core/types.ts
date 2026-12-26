@@ -98,6 +98,5 @@ export type ThemePreference = "light" | "dark";
 export interface GameSettings {
 	defaultSize: GridSize;
 	autoMarkCompleted: boolean;
-	doubleTapToFill: boolean;
 	theme?: ThemePreference;
 }
