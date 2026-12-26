@@ -149,6 +149,7 @@ export class FillupApp {
 							<span class="brand-logo">${icons.logo}</span>
 							<span class="brand-name">FillUp</span>
 						</div>
+						<div class="hud-mode" id="hud-mode">Level 1</div>
 						<div class="top-actions">
 							<button type="button" class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">${icons.settings}</button>
 							<div class="menu-wrap">
@@ -186,10 +187,7 @@ export class FillupApp {
 							<span class="hud-label">Moves</span>
 							<span class="hud-value" id="hud-moves">0</span>
 						</div>
-						<div class="hud-pills">
-							<div class="hud-mode" id="hud-mode">Level 1</div>
-							<div class="hud-mode hud-difficulty" id="hud-difficulty">Easy</div>
-						</div>
+						<div class="hud-mode hud-difficulty" id="hud-difficulty">Easy</div>
 						<div class="hud-stat">
 							<span class="hud-label">Mistakes</span>
 							<span class="hud-value" id="hud-mistakes">0</span>
