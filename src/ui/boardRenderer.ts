@@ -356,6 +356,12 @@ export class BoardRenderer {
 		boardCard.className = "board-card";
 		boardCard.dataset.size = String(size);
 
+		const sizePill = document.createElement("div");
+		sizePill.className = "hud-mode board-size-pill";
+		sizePill.textContent = `${size}×${size}`;
+		sizePill.setAttribute("aria-label", `Board size ${size} by ${size}`);
+		boardCard.appendChild(sizePill);
+
 		const gridShell = document.createElement("div");
 		gridShell.className = "board-shell";
 		gridShell.style.setProperty("--grid-size", String(size));

@@ -761,7 +761,7 @@ export class FillupApp {
 		if (this.mode === "daily") {
 			modeText = `Daily · ${this.dailyInfo.dateKey}`;
 		} else if (this.mode === "random") {
-			modeText = `Random · ${this.session.puzzle.size}×${this.session.puzzle.size}`;
+			modeText = "Random";
 		}
 		this.modeTagEl.textContent = modeText;
 		this.modeTagEl.classList.toggle("is-daily", this.mode === "daily");
