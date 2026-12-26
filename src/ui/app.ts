@@ -12,6 +12,7 @@ import { getLevelPuzzleInfo } from "../core/levels";
 import { generateRandomSeed, parseSeedInput } from "../core/prng";
 import {
 	CELL_STATE_IDS,
+	type DifficultyInfo,
 	type GameSettings,
 	type GridSize,
 	type PlayMode,
@@ -50,6 +51,19 @@ interface BeforeInstallPromptEvent extends Event {
 	userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+function getDifficultyLabel(difficulty: DifficultyInfo): string {
+	if (!difficulty.propagationSolved) {
+		return "Expert";
+	}
+	if (difficulty.score <= 10) {
+		return "Easy";
+	}
+	if (difficulty.score <= 16) {
+		return "Medium";
+	}
+	return "Hard";
+}
+
 export class FillupApp {
 	private root: HTMLElement;
 	private settings: GameSettings;
@@ -74,6 +88,7 @@ export class FillupApp {
 	private movesEl!: HTMLElement;
 	private mistakesEl!: HTMLElement;
 	private modeTagEl!: HTMLElement;
+	private difficultyTagEl!: HTMLElement;
 	private toastEl!: HTMLElement;
 
 	constructor(root: HTMLElement) {
@@ -171,7 +186,10 @@ export class FillupApp {
 							<span class="hud-label">Moves</span>
 							<span class="hud-value" id="hud-moves">0</span>
 						</div>
-						<div class="hud-mode" id="hud-mode">Level 1</div>
+						<div class="hud-pills">
+							<div class="hud-mode" id="hud-mode">Level 1</div>
+							<div class="hud-mode hud-difficulty" id="hud-difficulty">Easy</div>
+						</div>
 						<div class="hud-stat">
 							<span class="hud-label">Mistakes</span>
 							<span class="hud-value" id="hud-mistakes">0</span>
@@ -204,6 +222,7 @@ export class FillupApp {
 		this.movesEl = this.root.querySelector("#hud-moves")!;
 		this.mistakesEl = this.root.querySelector("#hud-mistakes")!;
 		this.modeTagEl = this.root.querySelector("#hud-mode")!;
+		this.difficultyTagEl = this.root.querySelector("#hud-difficulty")!;
 		this.toastEl = this.root.querySelector("#toast")!;
 
 		this.setupInstallPrompt();
@@ -748,6 +767,9 @@ export class FillupApp {
 		}
 		this.modeTagEl.textContent = modeText;
 		this.modeTagEl.classList.toggle("is-daily", this.mode === "daily");
+		this.difficultyTagEl.textContent = getDifficultyLabel(
+			this.session.puzzle.difficulty
+		);
 		this.updateNextLevelState();
 		this.updateDailyMenuState();
 		this.updateHud();

@@ -296,15 +296,24 @@ button:disabled {
 	color: var(--mistake-color);
 }
 
+.hud-pills {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
 .hud-mode {
-	font-size: 0.75rem;
+	font-size: 0.85rem;
 	font-weight: 700;
 	letter-spacing: 0.02em;
-	padding: 3px 10px;
+	padding: 4px 11px;
 	border-radius: var(--radius-pill);
 	border: 1px solid var(--border-color);
 	color: var(--text-secondary);
 	background: var(--bg-subtle);
+	white-space: nowrap;
 }
 
 .hud-mode.is-daily {
