@@ -52,13 +52,13 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 function getDifficultyLabel(difficulty: DifficultyInfo): string {
-	if (!difficulty.propagationSolved) {
+	if (!difficulty.propagationSolved || difficulty.score >= 19) {
 		return "Expert";
 	}
 	if (difficulty.score <= 10) {
 		return "Easy";
 	}
-	if (difficulty.score <= 16) {
+	if (difficulty.score <= 14) {
 		return "Medium";
 	}
 	return "Hard";
@@ -757,7 +757,7 @@ export class FillupApp {
 			this.mode === "daily",
 			this.mode === "random" ? "new-puzzle" : "next-level"
 		);
-		let modeText = `Level ${this.activeLevelNumber}`;
+		let modeText = `Level ${this.activeLevelNumber.toLocaleString()}`;
 		if (this.mode === "daily") {
 			modeText = `Daily · ${this.dailyInfo.dateKey}`;
 		} else if (this.mode === "random") {
