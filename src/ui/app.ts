@@ -3,7 +3,6 @@ import {
 	applyFill,
 	applyMark,
 	createGameSession,
-	formatContainerCompletionStrip,
 	getPerfectMoves,
 	serializeSession,
 	type GameSession,
@@ -13,11 +12,9 @@ import { getLevelPuzzleInfo } from "../core/levels";
 import { generateRandomSeed, parseSeedInput } from "../core/prng";
 import {
 	CELL_STATE_IDS,
-	type DifficultyInfo,
 	type GameSettings,
 	type GridSize,
 	type PlayMode,
-	type ThemePreference,
 } from "../core/types";
 import {
 	clearActiveLevel,
@@ -37,6 +34,7 @@ import {
 	saveSettings,
 } from "../storage/localStore";
 import { BoardRenderer } from "./boardRenderer";
+import { formatDailyShareText, getDifficultyLabel } from "./format";
 import { icons } from "./icons";
 import {
 	openConfirmNewPuzzleModal,
@@ -46,24 +44,8 @@ import {
 	openSettingsModal,
 	openVictoryModal,
 } from "./modals";
-
-interface BeforeInstallPromptEvent extends Event {
-	prompt: () => Promise<void>;
-	userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-function getDifficultyLabel(difficulty: DifficultyInfo): string {
-	if (!difficulty.propagationSolved || difficulty.score >= 19) {
-		return "Expert";
-	}
-	if (difficulty.score <= 10) {
-		return "Easy";
-	}
-	if (difficulty.score <= 14) {
-		return "Medium";
-	}
-	return "Hard";
-}
+import { PwaInstallController } from "./pwaInstall";
+import { applyTheme, getResolvedTheme } from "./theme";
 
 export class FillupApp {
 	private root: HTMLElement;
@@ -74,9 +56,8 @@ export class FillupApp {
 	private dailyInfo: DailyPuzzleInfo;
 	private session!: GameSession;
 	private renderer: BoardRenderer;
+	private pwaInstall!: PwaInstallController;
 	private toastTimer: number | null = null;
-	private deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
-	private isInstalled = false;
 	private isTouchDevice = false;
 
 	// DOM refs
@@ -84,8 +65,6 @@ export class FillupApp {
 	private menuEl!: HTMLElement;
 	private menuDailyBtn!: HTMLButtonElement;
 	private menuNextLevelBtn!: HTMLButtonElement;
-	private menuInstallDivider!: HTMLHRElement;
-	private menuInstallEl!: HTMLElement;
 	private movesEl!: HTMLElement;
 	private mistakesEl!: HTMLElement;
 	private modeTagEl!: HTMLElement;
@@ -97,7 +76,7 @@ export class FillupApp {
 		this.settings = loadSettings();
 		this.currentLevel = loadCurrentLevel();
 		this.activeLevelNumber = this.currentLevel;
-		this.applyTheme();
+		applyTheme(this.settings.theme);
 		this.dailyInfo = getDailyPuzzleInfo();
 
 		this.isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
@@ -119,7 +98,7 @@ export class FillupApp {
 					return;
 				}
 				this.copyText(
-					this.formatDailyShareText(
+					formatDailyShareText(
 						this.dailyInfo.dateKey,
 						this.session.moves,
 						this.session.mistakes,
@@ -216,15 +195,20 @@ export class FillupApp {
 		this.menuEl = this.root.querySelector("#app-menu")!;
 		this.menuDailyBtn = this.root.querySelector("#menu-daily")!;
 		this.menuNextLevelBtn = this.root.querySelector("#menu-next-level")!;
-		this.menuInstallDivider = this.root.querySelector("#menu-install-divider")!;
-		this.menuInstallEl = this.root.querySelector("#menu-install")!;
 		this.movesEl = this.root.querySelector("#hud-moves")!;
 		this.mistakesEl = this.root.querySelector("#hud-mistakes")!;
 		this.modeTagEl = this.root.querySelector("#hud-mode")!;
 		this.difficultyTagEl = this.root.querySelector("#hud-difficulty")!;
 		this.toastEl = this.root.querySelector("#toast")!;
 
-		this.setupInstallPrompt();
+		this.pwaInstall = new PwaInstallController({
+			installEl: this.root.querySelector("#menu-install")!,
+			dividerEl: this.root.querySelector("#menu-install-divider")!,
+			fallbackBtn: this.root.querySelector("#menu-install-fallback"),
+			onBeforePrompt: () => this.closeMenu(),
+			onFallbackUnavailable: () =>
+				this.showToast("Use your browser's menu to install FillUp"),
+		});
 
 		this.menuBtn.addEventListener("click", (e) => {
 			e.stopPropagation();
@@ -281,146 +265,26 @@ export class FillupApp {
 			this.closeMenu();
 			openSettingsModal({
 				settings: this.settings,
-				resolvedTheme: this.getResolvedTheme(),
+				resolvedTheme: getResolvedTheme(this.settings.theme),
 				onChange: (next) => {
 					this.settings = next;
 					saveSettings(next);
-					this.applyTheme();
+					applyTheme(next.theme);
 				},
 			});
 		});
-	}
-
-	private getResolvedTheme(): ThemePreference {
-		if (this.settings.theme) {
-			return this.settings.theme;
-		}
-		if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
-			return "dark";
-		}
-		return "light";
-	}
-
-	private applyTheme(): void {
-		const lightColor = "#f1faee";
-		const darkColor = "#212121";
-
-		if (this.settings.theme) {
-			document.documentElement.dataset.theme = this.settings.theme;
-		} else {
-			delete document.documentElement.dataset.theme;
-		}
-
-		const metas = Array.from(
-			document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
-		);
-		if (metas.length === 0) {
-			return;
-		}
-
-		if (this.settings.theme) {
-			const themeColor =
-				this.settings.theme === "dark" ? darkColor : lightColor;
-			metas.forEach((meta, idx) => {
-				if (idx === 0) {
-					meta.removeAttribute("media");
-					meta.content = themeColor;
-				} else {
-					meta.remove();
-				}
-			});
-			return;
-		}
-
-		const [firstMeta, secondMeta] = metas;
-		if (firstMeta) {
-			firstMeta.setAttribute("media", "(prefers-color-scheme: light)");
-			firstMeta.content = lightColor;
-		}
-		if (secondMeta) {
-			secondMeta.setAttribute("media", "(prefers-color-scheme: dark)");
-			secondMeta.content = darkColor;
-		} else {
-			const darkMeta = document.createElement("meta");
-			darkMeta.name = "theme-color";
-			darkMeta.media = "(prefers-color-scheme: dark)";
-			darkMeta.content = darkColor;
-			document.head.appendChild(darkMeta);
-		}
 	}
 
 	private toggleMenu(): void {
 		if (this.menuEl.hidden) {
 			this.updateDailyMenuState();
 			this.updateNextLevelState();
-			this.updateInstallMenuState();
+			this.pwaInstall.updateMenuState();
 			this.menuEl.hidden = false;
 			this.menuBtn.setAttribute("aria-expanded", "true");
 		} else {
 			this.closeMenu();
 		}
-	}
-
-	private setupInstallPrompt(): void {
-		this.updateInstallMenuState();
-
-		window.addEventListener("beforeinstallprompt", (e) => {
-			e.preventDefault();
-			this.deferredInstallPrompt = e as BeforeInstallPromptEvent;
-		});
-
-		window.addEventListener("appinstalled", () => {
-			this.isInstalled = true;
-			this.deferredInstallPrompt = null;
-			this.updateInstallMenuState();
-		});
-
-		this.menuInstallEl.addEventListener("installresult", (e) => {
-			if ((e as Event & { result?: string }).result === "success") {
-				this.isInstalled = true;
-				this.deferredInstallPrompt = null;
-				this.updateInstallMenuState();
-			}
-		});
-
-		this.root
-			.querySelector("#menu-install-fallback")
-			?.addEventListener("click", async () => {
-				this.closeMenu();
-				if (this.deferredInstallPrompt) {
-					const prompt = this.deferredInstallPrompt;
-					this.deferredInstallPrompt = null;
-					await prompt.prompt();
-					const choice = await prompt.userChoice;
-					if (choice.outcome === "accepted") {
-						this.isInstalled = true;
-						this.updateInstallMenuState();
-					}
-					return;
-				}
-				this.showToast("Use your browser's menu to install FillUp");
-			});
-	}
-
-	private isPwaInstalled(): boolean {
-		if (this.isInstalled) {
-			return true;
-		}
-		if (window.matchMedia?.("(display-mode: standalone)").matches) {
-			return true;
-		}
-		if (
-			(navigator as Navigator & { standalone?: boolean }).standalone === true
-		) {
-			return true;
-		}
-		return false;
-	}
-
-	private updateInstallMenuState(): void {
-		const hide = this.isPwaInstalled();
-		this.menuInstallDivider.hidden = hide;
-		this.menuInstallEl.hidden = hide;
 	}
 
 	private closeMenu(): void {
@@ -522,7 +386,7 @@ export class FillupApp {
 				mistakes: existing.mistakes,
 				onShare: () =>
 					this.copyText(
-						this.formatDailyShareText(
+						formatDailyShareText(
 							existing.dateKey,
 							existing.moves,
 							existing.mistakes,
@@ -694,7 +558,7 @@ export class FillupApp {
 					completedMode === "daily"
 						? () =>
 								this.copyText(
-									this.formatDailyShareText(
+									formatDailyShareText(
 										dateKey ?? "",
 										moves,
 										mistakes,
@@ -818,26 +682,6 @@ export class FillupApp {
 			url.searchParams.delete("seed");
 		}
 		window.history.replaceState(null, "", url.toString());
-	}
-
-	private formatDailyShareText(
-		dateKey: string,
-		moves: number,
-		mistakes: number,
-		completedRegionOrder?: number[],
-		regionMistakes?: Record<number, number>
-	): string {
-		const mistakeLabel = mistakes === 1 ? "mistake" : "mistakes";
-		const strip = formatContainerCompletionStrip(
-			completedRegionOrder ?? [],
-			regionMistakes ?? {}
-		);
-		const lines = [`Fillup Daily (${dateKey})`];
-		if (strip) {
-			lines.push(strip);
-		}
-		lines.push(`${moves} moves · ${mistakes} ${mistakeLabel}`);
-		return lines.join("\n");
 	}
 
 	private async copyText(text: string, label: string): Promise<void> {

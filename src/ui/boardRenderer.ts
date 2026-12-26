@@ -4,9 +4,10 @@ import {
 	type CellCoord,
 	type CellStateId,
 	type Puzzle,
-	type RegionData,
 } from "../core/types";
+import { BoardInputController } from "./boardInput";
 import { icons } from "./icons";
+import { buildRegionLoops, buildRoundedLoopPath } from "./regionGeometry";
 
 export interface BoardCallbacks {
 	onCellAction: (row: number, col: number, action: "fill" | "mark") => void;
@@ -19,235 +20,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const CELL_SIZE = 100;
 const OUTER_INSET = 6;
 const CORNER_RADIUS = 20;
-const DOUBLE_TAP_MS = 200;
 const AUTO_MARK_BASE_DELAY_MS = 150;
 const AUTO_MARK_STEP_MS = 30;
-
-interface DragState {
-	pointerId: number;
-	startRow: number;
-	startCol: number;
-	dragged: boolean;
-	mode: "mark" | "unmark";
-	visited: Set<string>;
-}
-
-interface PendingTap {
-	row: number;
-	col: number;
-	timer: number;
-}
-
-interface Edge {
-	x1: number;
-	y1: number;
-	x2: number;
-	y2: number;
-}
-
-function pointKey(x: number, y: number): string {
-	return `${x},${y}`;
-}
-
-/**
- * Traces closed directed boundary loops for a single polyomino region.
- * Edges are oriented clockwise around filled cells (interior is to the right).
- */
-function buildRegionLoops(
-	region: RegionData,
-	regionGrid: number[][]
-): Array<Array<{ x: number; y: number }>> {
-	const size = regionGrid.length;
-	const same = (r: number, c: number): boolean => {
-		if (r < 0 || r >= size || c < 0 || c >= size) {
-			return false;
-		}
-		return regionGrid[r]?.[c] === region.id;
-	};
-
-	const edges: Edge[] = [];
-	for (const { row: r, col: c } of region.cells) {
-		const x = c * CELL_SIZE;
-		const y = r * CELL_SIZE;
-		const top = !same(r - 1, c);
-		const right = !same(r, c + 1);
-		const bottom = !same(r + 1, c);
-		const left = !same(r, c - 1);
-
-		if (top) {
-			edges.push({ x1: x, y1: y, x2: x + CELL_SIZE, y2: y });
-		}
-		if (right) {
-			edges.push({
-				x1: x + CELL_SIZE,
-				y1: y,
-				x2: x + CELL_SIZE,
-				y2: y + CELL_SIZE,
-			});
-		}
-		if (bottom) {
-			edges.push({
-				x1: x + CELL_SIZE,
-				y1: y + CELL_SIZE,
-				x2: x,
-				y2: y + CELL_SIZE,
-			});
-		}
-		if (left) {
-			edges.push({ x1: x, y1: y + CELL_SIZE, x2: x, y2: y });
-		}
-	}
-
-	const outgoing = new Map<string, Edge[]>();
-	for (const edge of edges) {
-		const key = pointKey(edge.x1, edge.y1);
-		let list = outgoing.get(key);
-		if (!list) {
-			list = [];
-			outgoing.set(key, list);
-		}
-		list.push(edge);
-	}
-
-	const used = new Set<Edge>();
-	const loops: Array<Array<{ x: number; y: number }>> = [];
-
-	const pickNextEdge = (prev: Edge, candidates: Edge[]): Edge | undefined => {
-		const dx = prev.x2 - prev.x1;
-		const dy = prev.y2 - prev.y1;
-		// Prefer turning right (convex corner), then straight, then left (concave)
-		const turnScore = (e: Edge): number => {
-			const ndx = e.x2 - e.x1;
-			const ndy = e.y2 - e.y1;
-			const cross = dx * ndy - dy * ndx;
-			if (cross > 0) {
-				return 0; // right turn in screen coords (y down)
-			}
-			if (cross === 0) {
-				return 1; // straight
-			}
-			return 2; // left turn
-		};
-		return [...candidates].sort((a, b) => turnScore(a) - turnScore(b))[0];
-	};
-
-	for (const startEdge of edges) {
-		if (used.has(startEdge)) {
-			continue;
-		}
-		const loop: Array<{ x: number; y: number }> = [];
-		let cur: Edge | undefined = startEdge;
-
-		while (cur && !used.has(cur)) {
-			used.add(cur);
-			loop.push({ x: cur.x1, y: cur.y1 });
-			const nextCandidates = (
-				outgoing.get(pointKey(cur.x2, cur.y2)) ?? []
-			).filter((e) => !used.has(e));
-			if (nextCandidates.length === 0) {
-				break;
-			}
-			cur = pickNextEdge(cur, nextCandidates);
-		}
-
-		if (loop.length >= 4) {
-			loops.push(simplifyCollinear(loop));
-		}
-	}
-
-	return loops;
-}
-
-function simplifyCollinear(
-	pts: Array<{ x: number; y: number }>
-): Array<{ x: number; y: number }> {
-	const out: Array<{ x: number; y: number }> = [];
-	const n = pts.length;
-	for (let i = 0; i < n; i++) {
-		const prev = pts[(i - 1 + n) % n]!;
-		const cur = pts[i]!;
-		const next = pts[(i + 1) % n]!;
-		const cross =
-			(cur.x - prev.x) * (next.y - cur.y) - (cur.y - prev.y) * (next.x - cur.x);
-		if (cross !== 0) {
-			out.push(cur);
-		}
-	}
-	return out;
-}
-
-/**
- * Computes an inset polygon with rounded convex and concave corners via Q curves.
- */
-function buildRoundedLoopPath(
-	pts: Array<{ x: number; y: number }>,
-	inset: number,
-	radius: number
-): string {
-	const n = pts.length;
-	if (n < 4) {
-		return "";
-	}
-
-	// Offset each edge inward (to the right of the directed edge in screen coords)
-	const offsetEdges = pts.map((p1, i) => {
-		const p2 = pts[(i + 1) % n]!;
-		const len = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
-		const dx = (p2.x - p1.x) / len;
-		const dy = (p2.y - p1.y) / len;
-		// Right-hand normal in screen coordinates (y down): (-dy, dx)
-		const nx = -dy;
-		const ny = dx;
-		return {
-			x1: p1.x + nx * inset,
-			y1: p1.y + ny * inset,
-			x2: p2.x + nx * inset,
-			y2: p2.y + ny * inset,
-		};
-	});
-
-	// Intersect consecutive offset edges to get inset vertices
-	const insetPts = pts.map((_, i) => {
-		const prev = offsetEdges[(i - 1 + n) % n]!;
-		const cur = offsetEdges[i]!;
-		const isPrevHoriz = Math.abs(prev.y2 - prev.y1) < 0.01;
-		if (isPrevHoriz) {
-			return { x: cur.x1, y: prev.y1 };
-		}
-		return { x: prev.x1, y: cur.y1 };
-	});
-
-	const parts: string[] = [];
-	for (let i = 0; i < n; i++) {
-		const prev = insetPts[(i - 1 + n) % n]!;
-		const cur = insetPts[i]!;
-		const next = insetPts[(i + 1) % n]!;
-
-		const v1x = cur.x - prev.x;
-		const v1y = cur.y - prev.y;
-		const l1 = Math.hypot(v1x, v1y) || 1;
-		const v2x = next.x - cur.x;
-		const v2y = next.y - cur.y;
-		const l2 = Math.hypot(v2x, v2y) || 1;
-
-		const r = Math.min(radius, l1 * 0.45, l2 * 0.45);
-		const sx = cur.x - (v1x / l1) * r;
-		const sy = cur.y - (v1y / l1) * r;
-		const ex = cur.x + (v2x / l2) * r;
-		const ey = cur.y + (v2y / l2) * r;
-
-		if (i === 0) {
-			parts.push(`M ${sx.toFixed(1)} ${sy.toFixed(1)}`);
-		} else {
-			parts.push(`L ${sx.toFixed(1)} ${sy.toFixed(1)}`);
-		}
-		parts.push(
-			`Q ${cur.x.toFixed(1)} ${cur.y.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`
-		);
-	}
-	parts.push("Z");
-	return parts.join(" ");
-}
 
 function createClueElement(
 	target: number,
@@ -324,20 +98,19 @@ export class BoardRenderer {
 	private newPuzzleBtn: HTMLButtonElement | null = null;
 	private shareResultBtn: HTMLButtonElement | null = null;
 	private svgCounter = 0;
-	private dragState: DragState | null = null;
-	private pendingTap: PendingTap | null = null;
-	private activeFocus: CellCoord = { row: 0, col: 0 };
-	private boundPointerMove: (e: PointerEvent) => void;
-	private boundPointerUp: (e: PointerEvent) => void;
+	private input: BoardInputController;
 
 	constructor(root: HTMLElement, callbacks: BoardCallbacks) {
 		this.root = root;
 		this.callbacks = callbacks;
-		this.boundPointerMove = (e) => this.handlePointerMove(e);
-		this.boundPointerUp = (e) => this.handlePointerUp(e);
-		window.addEventListener("pointermove", this.boundPointerMove);
-		window.addEventListener("pointerup", this.boundPointerUp);
-		window.addEventListener("pointercancel", this.boundPointerUp);
+		this.input = new BoardInputController({
+			onCellAction: callbacks.onCellAction,
+			getCellState: callbacks.getCellState,
+		});
+	}
+
+	destroy(): void {
+		this.input.destroy();
 	}
 
 	renderPuzzle(
@@ -349,7 +122,6 @@ export class BoardRenderer {
 		this.cellButtons = [];
 		this.rowClueUpdaters = [];
 		this.colClueUpdaters = [];
-		this.activeFocus = { row: 0, col: 0 };
 
 		const size = puzzle.size;
 		const boardCard = document.createElement("div");
@@ -424,19 +196,17 @@ export class BoardRenderer {
 					<span class="cell-preview" aria-hidden="true"></span>
 				`;
 
-				btn.addEventListener("contextmenu", (e) => {
-					e.preventDefault();
-					this.cancelPendingTap();
-					this.callbacks.onCellAction(r, c, "fill");
-				});
+				btn.addEventListener("contextmenu", (e) =>
+					this.input.handleContextMenu(e, r, c)
+				);
 
-				btn.addEventListener("pointerenter", (e) => {
-					if (e.pointerType === "mouse" && !this.dragState) {
-						this.updateHoverPreview(r, c);
-					}
-				});
+				btn.addEventListener("pointerenter", (e) =>
+					this.input.handlePointerEnter(e, r, c)
+				);
 
-				btn.addEventListener("keydown", (e) => this.handleKeyDown(e, r, c));
+				btn.addEventListener("keydown", (e) =>
+					this.input.handleKeyDown(e, r, c)
+				);
 
 				cellsGrid.appendChild(btn);
 				rowBtns.push(btn);
@@ -444,8 +214,14 @@ export class BoardRenderer {
 			this.cellButtons.push(rowBtns);
 		}
 
-		playfield.addEventListener("pointerdown", (e) => this.handlePointerDown(e));
-		playfield.addEventListener("pointerleave", () => this.clearHoverPreview());
+		this.input.attachBoard(size, this.cellButtons);
+
+		playfield.addEventListener("pointerdown", (e) =>
+			this.input.handlePointerDown(e)
+		);
+		playfield.addEventListener("pointerleave", () =>
+			this.input.handlePointerLeave()
+		);
 
 		playfield.appendChild(backdropSvg);
 		playfield.appendChild(cellsGrid);
@@ -557,7 +333,7 @@ export class BoardRenderer {
 		wallsGroup.setAttribute("class", "container-walls");
 
 		for (const region of puzzle.regions) {
-			const loops = buildRegionLoops(region, puzzle.regionGrid);
+			const loops = buildRegionLoops(region, puzzle.regionGrid, CELL_SIZE);
 			const d = loops
 				.map((loop) => buildRoundedLoopPath(loop, OUTER_INSET, CORNER_RADIUS))
 				.filter(Boolean)
@@ -856,237 +632,6 @@ export class BoardRenderer {
 			window.setTimeout(() => {
 				btn.classList.remove(cls);
 			}, 520);
-		}
-	}
-
-	private getCellFromPoint(clientX: number, clientY: number): CellCoord | null {
-		const el = document
-			.elementFromPoint(clientX, clientY)
-			?.closest<HTMLButtonElement>(".cell");
-		if (!el) {
-			return null;
-		}
-		const row = Number(el.dataset.row);
-		const col = Number(el.dataset.col);
-		if (!Number.isInteger(row) || !Number.isInteger(col)) {
-			return null;
-		}
-		return { row, col };
-	}
-
-	private applyDragMark(
-		row: number,
-		col: number,
-		mode: "mark" | "unmark"
-	): void {
-		const state = this.callbacks.getCellState(row, col);
-		if (mode === "mark" && state === CELL_STATE_IDS.unknown) {
-			this.callbacks.onCellAction(row, col, "mark");
-		} else if (mode === "unmark" && state === CELL_STATE_IDS.marked) {
-			this.callbacks.onCellAction(row, col, "mark");
-		}
-	}
-
-	private cancelPendingTap(): void {
-		if (this.pendingTap !== null) {
-			window.clearTimeout(this.pendingTap.timer);
-			this.pendingTap = null;
-		}
-	}
-
-	private flushPendingTap(): void {
-		if (this.pendingTap !== null) {
-			const { row, col, timer } = this.pendingTap;
-			window.clearTimeout(timer);
-			this.pendingTap = null;
-			this.callbacks.onCellAction(row, col, "mark");
-		}
-	}
-
-	private handlePointerDown(e: PointerEvent): void {
-		if (!this.puzzle) {
-			return;
-		}
-		if (e.pointerType === "mouse" && e.button !== 0) {
-			return;
-		}
-
-		const cell = this.getCellFromPoint(e.clientX, e.clientY);
-		if (!cell) {
-			return;
-		}
-
-		e.preventDefault();
-		this.setFocus(cell.row, cell.col, false);
-		const startState = this.callbacks.getCellState(cell.row, cell.col);
-		const mode = startState === CELL_STATE_IDS.marked ? "unmark" : "mark";
-		this.dragState = {
-			pointerId: e.pointerId,
-			startRow: cell.row,
-			startCol: cell.col,
-			dragged: false,
-			mode,
-			visited: new Set([`${cell.row},${cell.col}`]),
-		};
-	}
-
-	private handlePointerMove(e: PointerEvent): void {
-		if (!this.dragState || e.pointerId !== this.dragState.pointerId) {
-			return;
-		}
-
-		const cell = this.getCellFromPoint(e.clientX, e.clientY);
-		if (!cell) {
-			return;
-		}
-
-		const key = `${cell.row},${cell.col}`;
-		if (!this.dragState.dragged) {
-			const startKey = `${this.dragState.startRow},${this.dragState.startCol}`;
-			if (key === startKey) {
-				return;
-			}
-
-			this.dragState.dragged = true;
-			this.clearHoverPreview();
-			if (
-				this.pendingTap &&
-				(this.pendingTap.row !== this.dragState.startRow ||
-					this.pendingTap.col !== this.dragState.startCol)
-			) {
-				this.flushPendingTap();
-			} else {
-				this.cancelPendingTap();
-			}
-			this.applyDragMark(
-				this.dragState.startRow,
-				this.dragState.startCol,
-				this.dragState.mode
-			);
-		}
-
-		if (!this.dragState.visited.has(key)) {
-			this.dragState.visited.add(key);
-			this.applyDragMark(cell.row, cell.col, this.dragState.mode);
-		}
-	}
-
-	private handlePointerUp(e: PointerEvent): void {
-		if (!this.dragState || e.pointerId !== this.dragState.pointerId) {
-			return;
-		}
-		const { startRow, startCol, dragged } = this.dragState;
-		this.dragState = null;
-
-		if (dragged) {
-			return;
-		}
-
-		const state = this.callbacks.getCellState(startRow, startCol);
-		if (state === CELL_STATE_IDS.water || state === undefined) {
-			return;
-		}
-
-		if (
-			this.pendingTap &&
-			this.pendingTap.row === startRow &&
-			this.pendingTap.col === startCol
-		) {
-			this.cancelPendingTap();
-			this.callbacks.onCellAction(startRow, startCol, "fill");
-			return;
-		}
-
-		this.flushPendingTap();
-		const timer = window.setTimeout(() => {
-			if (
-				this.pendingTap &&
-				this.pendingTap.row === startRow &&
-				this.pendingTap.col === startCol
-			) {
-				this.pendingTap = null;
-				this.callbacks.onCellAction(startRow, startCol, "mark");
-			}
-		}, DOUBLE_TAP_MS);
-
-		this.pendingTap = { row: startRow, col: startCol, timer };
-	}
-
-	private handleKeyDown(e: KeyboardEvent, row: number, col: number): void {
-		if (!this.puzzle) {
-			return;
-		}
-		const size = this.puzzle.size;
-		let nr = row;
-		let nc = col;
-
-		switch (e.key) {
-			case "ArrowUp":
-				nr = Math.max(0, row - 1);
-				break;
-			case "ArrowDown":
-				nr = Math.min(size - 1, row + 1);
-				break;
-			case "ArrowLeft":
-				nc = Math.max(0, col - 1);
-				break;
-			case "ArrowRight":
-				nc = Math.min(size - 1, col + 1);
-				break;
-			case "Enter":
-			case " ":
-				e.preventDefault();
-				this.callbacks.onCellAction(row, col, e.shiftKey ? "fill" : "mark");
-				return;
-			case "f":
-			case "F":
-				e.preventDefault();
-				this.callbacks.onCellAction(row, col, "fill");
-				return;
-			case "x":
-			case "X":
-				e.preventDefault();
-				this.callbacks.onCellAction(row, col, "mark");
-				return;
-			default:
-				return;
-		}
-
-		e.preventDefault();
-		this.setFocus(nr, nc, true);
-		this.updateHoverPreview(nr, nc);
-	}
-
-	private setFocus(row: number, col: number, moveFocus: boolean): void {
-		const prevBtn =
-			this.cellButtons[this.activeFocus.row]?.[this.activeFocus.col];
-		if (prevBtn) {
-			prevBtn.tabIndex = -1;
-		}
-
-		this.activeFocus = { row, col };
-		const nextBtn = this.cellButtons[row]?.[col];
-		if (nextBtn) {
-			nextBtn.tabIndex = 0;
-			if (moveFocus) {
-				nextBtn.focus();
-			}
-		}
-	}
-
-	private updateHoverPreview(row: number, col: number): void {
-		this.clearHoverPreview();
-		if (!this.puzzle) {
-			return;
-		}
-		this.cellButtons[row]?.[col]?.classList.add("is-preview-mark");
-	}
-
-	private clearHoverPreview(): void {
-		for (const row of this.cellButtons) {
-			for (const btn of row) {
-				btn.classList.remove("is-preview-fill", "is-preview-mark");
-			}
 		}
 	}
 }
