@@ -87,6 +87,35 @@ describe("game session", () => {
 		expect(session.mistakes).toBe(1);
 	});
 
+	it("prevents removing mistake indicators while allowing manual X marks to be removed", () => {
+		const session = createGameSession(makeUniqueTestPuzzle());
+
+		// Trigger a mistake mark at (0, 0)
+		const badFill = applyFill(session, 0, 0);
+		expect(badFill.kind).toBe("mistake");
+		expect(session.board[0]![0]).toBe(CELL_STATE_IDS.marked);
+		expect(session.mistakeMarkKeys).toEqual(["0,0"]);
+
+		// Attempting to unmark the mistake indicator is a no-op
+		const unmarkMistake = applyMark(session, 0, 0);
+		expect(unmarkMistake).toEqual({ kind: "noop" });
+		expect(session.board[0]![0]).toBe(CELL_STATE_IDS.marked);
+		expect(session.mistakeMarkKeys).toEqual(["0,0"]);
+
+		// Manually marking and unmarking another cell still works
+		expect(applyMark(session, 0, 1)).toEqual({
+			kind: "marked",
+			cell: { row: 0, col: 1 },
+			value: true,
+		});
+		expect(applyMark(session, 0, 1)).toEqual({
+			kind: "marked",
+			cell: { row: 0, col: 1 },
+			value: false,
+		});
+		expect(session.board[0]![1]).toBe(CELL_STATE_IDS.unknown);
+	});
+
 	it("allows marking an X anywhere without counting a mistake, and blocks fill until undone", () => {
 		const session = createGameSession(makeUniqueTestPuzzle());
 

@@ -319,6 +319,7 @@ export class BoardRenderer {
 	private rowClueUpdaters: Array<(count: number) => void> = [];
 	private colClueUpdaters: Array<(count: number) => void> = [];
 	private waterBodies = new Map<number, { el: SVGGElement; bottomY: number }>();
+	private lineCompleteRects = new Map<string, SVGRectElement>();
 	private mistakeRects = new Map<string, SVGRectElement>();
 	private newPuzzleBtn: HTMLButtonElement | null = null;
 	private shareResultBtn: HTMLButtonElement | null = null;
@@ -481,6 +482,7 @@ export class BoardRenderer {
 		const total = size * CELL_SIZE;
 		const prefix = `fillup-${++this.svgCounter}`;
 		this.waterBodies.clear();
+		this.lineCompleteRects.clear();
 		this.mistakeRects.clear();
 
 		const backdropSvg = document.createElementNS(SVG_NS, "svg");
@@ -602,6 +604,18 @@ export class BoardRenderer {
 
 			const clipWrapper = document.createElementNS(SVG_NS, "g");
 			clipWrapper.setAttribute("clip-path", `url(#${clipId})`);
+
+			// Clipped completed-line overlay rects per cell behind water so only non-water tiles are greyed out
+			for (const cell of region.cells) {
+				const rect = document.createElementNS(SVG_NS, "rect");
+				rect.setAttribute("x", String(cell.col * CELL_SIZE));
+				rect.setAttribute("y", String(cell.row * CELL_SIZE));
+				rect.setAttribute("width", String(CELL_SIZE));
+				rect.setAttribute("height", String(CELL_SIZE));
+				rect.setAttribute("class", "container-line-complete-rect");
+				clipWrapper.appendChild(rect);
+				this.lineCompleteRects.set(`${cell.row},${cell.col}`, rect);
+			}
 
 			const waterBody = document.createElementNS(SVG_NS, "g");
 			waterBody.setAttribute("class", "container-water-body");
@@ -760,6 +774,15 @@ export class BoardRenderer {
 		}
 		for (let c = 0; c < size; c++) {
 			this.colClueUpdaters[c]?.(cols[c] ?? 0);
+		}
+		for (let r = 0; r < size; r++) {
+			const rowDone = (rows[r] ?? 0) === (this.puzzle.rowClues[r] ?? -1);
+			for (let c = 0; c < size; c++) {
+				const colDone = (cols[c] ?? 0) === (this.puzzle.colClues[c] ?? -1);
+				this.lineCompleteRects
+					.get(`${r},${c}`)
+					?.classList.toggle("is-line-complete", rowDone || colDone);
+			}
 		}
 	}
 

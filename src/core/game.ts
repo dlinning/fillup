@@ -275,12 +275,14 @@ export function applyMark(
 	}
 
 	if (current === CELL_STATE_IDS.marked) {
+		const key = `${row},${col}`;
+		if (session.mistakeMarkKeys.includes(key)) {
+			return { kind: "noop" };
+		}
 		const targetRow = session.board[row];
 		if (targetRow) {
 			targetRow[col] = CELL_STATE_IDS.unknown;
 		}
-		const key = `${row},${col}`;
-		session.mistakeMarkKeys = session.mistakeMarkKeys.filter((k) => k !== key);
 		return { kind: "marked", cell: { row, col }, value: false };
 	}
 

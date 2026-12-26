@@ -266,6 +266,17 @@
 	}
 }
 
+.container-line-complete-rect {
+	fill: var(--line-complete-bg);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--dur-fast);
+}
+
+.container-line-complete-rect.is-line-complete {
+	opacity: 1;
+}
+
 .container-mistake-rect {
 	fill: transparent;
 	opacity: 0;

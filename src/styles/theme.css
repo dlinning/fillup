@@ -34,6 +34,7 @@
 	--complete-color: #457b9d;
 	--complete-bg: #457b9d;
 	--complete-text: #f1faee;
+	--line-complete-bg: rgba(100, 110, 120, 0.06);
 	--danger-color: #e63946;
 	--danger-border: rgba(230, 57, 70, 0.55);
 	--toast-bg: #1d3557;
@@ -96,6 +97,7 @@
 		--complete-color: #6eb2d8;
 		--complete-bg: #6eb2d8;
 		--complete-text: #142230;
+		--line-complete-bg: rgba(160, 165, 175, 0.1);
 		--danger-color: #ff6b76;
 		--danger-border: rgba(255, 107, 118, 0.65);
 		--toast-bg: #f1faee;
@@ -133,6 +135,7 @@
 	--complete-color: #6eb2d8;
 	--complete-bg: #6eb2d8;
 	--complete-text: #142230;
+	--line-complete-bg: rgba(160, 165, 175, 0.1);
 	--danger-color: #ff6b76;
 	--danger-border: rgba(255, 107, 118, 0.65);
 	--toast-bg: #f1faee;
