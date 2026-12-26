@@ -1,3 +1,4 @@
+import { createRef, render } from "preact";
 import { getDailyPuzzleInfo, type DailyPuzzleInfo } from "../core/daily";
 import {
 	applyFill,
@@ -33,9 +34,9 @@ import {
 	saveLastMode,
 	saveSettings,
 } from "../storage/localStore";
+import { AppShell } from "./AppShell";
 import { BoardRenderer } from "./boardRenderer";
 import { formatDailyShareText, getDifficultyLabel } from "./format";
-import { icons } from "./icons";
 import {
 	openConfirmNewPuzzleModal,
 	openHistoryModal,
@@ -58,18 +59,18 @@ export class FillupApp {
 	private renderer: BoardRenderer;
 	private pwaInstall!: PwaInstallController;
 	private toastTimer: number | null = null;
+	private toastMessage: string | null = null;
+	private menuOpen = false;
+	private dailyCompleted = false;
 	private isTouchDevice = false;
 
 	// DOM refs
-	private menuBtn!: HTMLButtonElement;
-	private menuEl!: HTMLElement;
-	private menuDailyBtn!: HTMLButtonElement;
-	private menuNextLevelBtn!: HTMLButtonElement;
-	private movesEl!: HTMLElement;
-	private mistakesEl!: HTMLElement;
-	private modeTagEl!: HTMLElement;
-	private difficultyTagEl!: HTMLElement;
-	private toastEl!: HTMLElement;
+	private menuBtnRef = createRef<HTMLButtonElement>();
+	private menuElRef = createRef<HTMLDivElement>();
+	private installElRef = createRef<HTMLElement>();
+	private installDividerRef = createRef<HTMLHRElement>();
+	private installFallbackBtnRef = createRef<HTMLButtonElement>();
+	private boardMountRef = createRef<HTMLElement>();
 
 	constructor(root: HTMLElement) {
 		this.root = root;
@@ -78,12 +79,22 @@ export class FillupApp {
 		this.activeLevelNumber = this.currentLevel;
 		applyTheme(this.settings.theme);
 		this.dailyInfo = getDailyPuzzleInfo();
-
 		this.isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 
-		this.buildShell();
-		const boardMount = this.root.querySelector<HTMLElement>("#board-mount")!;
-		this.renderer = new BoardRenderer(boardMount, {
+		this.renderShell();
+
+		this.pwaInstall = new PwaInstallController({
+			installEl: this.installElRef.current!,
+			dividerEl: this.installDividerRef.current!,
+			fallbackBtn: this.installFallbackBtnRef.current,
+			onBeforePrompt: () => this.closeMenu(),
+			onFallbackUnavailable: () =>
+				this.showToast("Use your browser's menu to install FillUp"),
+		});
+
+		this.setupGlobalMenuListeners();
+
+		this.renderer = new BoardRenderer(this.boardMountRef.current!, {
 			onCellAction: (r, c, action) => this.handleAction(r, c, action),
 			getCellState: (r, c) => this.session.board[r]?.[c],
 			onNewPuzzle: () => {
@@ -118,178 +129,141 @@ export class FillupApp {
 		}
 	}
 
-	private buildShell(): void {
-		let inputType = this.isTouchDevice ? "Tap" : "Click";
+	private renderShell(): void {
+		const inputType = this.isTouchDevice ? "Tap" : "Click";
+		let modeText = `Level ${this.activeLevelNumber.toLocaleString()}`;
+		if (this.mode === "daily") {
+			modeText = `Daily · ${this.dailyInfo.dateKey}`;
+		} else if (this.mode === "random") {
+			modeText = "Random";
+		}
 
-		this.root.innerHTML = `
-			<div class="app-shell">
-				<div class="header-card">
-					<header class="top-bar">
-						<div class="brand">
-							<span class="brand-logo">${icons.logo}</span>
-							<span class="brand-name">FillUp</span>
-						</div>
-						<div class="hud-mode" id="hud-mode">Level 1</div>
-						<div class="top-actions">
-							<button type="button" class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">${icons.settings}</button>
-							<div class="menu-wrap">
-								<button type="button" class="icon-btn menu-btn" id="btn-menu" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu">${icons.menu}</button>
-								<div class="menu-dropdown" id="app-menu" role="menu" hidden>
-									<button type="button" class="menu-item" role="menuitem" id="menu-daily">
-										${icons.calendar}<span>Daily Puzzle</span>
-									</button>
-									<button type="button" class="menu-item" role="menuitem" id="menu-next-level">
-										${icons.arrowRight}<span>Next Level</span>
-									</button>
-									<button type="button" class="menu-item" role="menuitem" id="menu-random">
-										${icons.shuffle}<span>Random Puzzle</span>
-									</button>
-									<hr class="menu-divider" />
-									<button type="button" class="menu-item" role="menuitem" id="menu-help">
-										${icons.help}<span>How to Play</span>
-									</button>
-									<button type="button" class="menu-item" role="menuitem" id="menu-history">
-										${icons.history}<span>History</span>
-									</button>
-									<hr class="menu-divider" id="menu-install-divider" />
-									<install class="menu-install" id="menu-install">
-										<button type="button" class="menu-item" role="menuitem" id="menu-install-fallback">
-											${icons.install}<span>Install</span>
-										</button>
-									</install>
-								</div>
-							</div>
-						</div>
-					</header>
+		const nextLevelLocked =
+			this.mode === "levels" && !(this.session?.solved ?? false);
+		const nextLevelTitle = nextLevelLocked
+			? `Complete Level ${this.activeLevelNumber} to unlock Level ${this.activeLevelNumber + 1}`
+			: "";
 
-					<section class="hud-bar" aria-label="Game status">
-						<div class="hud-stat">
-							<span class="hud-label">Moves</span>
-							<span class="hud-value" id="hud-moves">0</span>
-						</div>
-						<div class="hud-mode hud-difficulty" id="hud-difficulty">Easy</div>
-						<div class="hud-stat">
-							<span class="hud-label">Mistakes</span>
-							<span class="hud-value" id="hud-mistakes">0</span>
-						</div>
-					</section>
-				</div>
+		const moves = this.session?.moves ?? 0;
+		const mistakes = this.session?.mistakes ?? 0;
+		const perfectMoves = this.session
+			? getPerfectMoves(this.session.puzzle)
+			: 0;
+		const isPerfect = Boolean(this.session?.solved && moves <= perfectMoves);
+		const difficultyLabel = this.session
+			? getDifficultyLabel(this.session.puzzle.difficulty)
+			: "Easy";
 
-				<main class="board-area" id="board-mount"></main>
+		render(
+			<AppShell
+				inputType={inputType}
+				modeText={modeText}
+				isDailyMode={this.mode === "daily"}
+				difficultyLabel={difficultyLabel}
+				moves={moves}
+				perfectMoves={perfectMoves}
+				isPerfect={isPerfect}
+				mistakes={mistakes}
+				menuOpen={this.menuOpen}
+				dailyCompleted={this.dailyCompleted}
+				nextLevelLocked={nextLevelLocked}
+				nextLevelTitle={nextLevelTitle}
+				toastMessage={this.toastMessage}
+				menuBtnRef={this.menuBtnRef}
+				menuElRef={this.menuElRef}
+				installElRef={this.installElRef}
+				installDividerRef={this.installDividerRef}
+				installFallbackBtnRef={this.installFallbackBtnRef}
+				boardMountRef={this.boardMountRef}
+				onToggleMenu={() => this.toggleMenu()}
+				onOpenSettings={() => {
+					this.closeMenu();
+					openSettingsModal({
+						settings: this.settings,
+						resolvedTheme: getResolvedTheme(this.settings.theme),
+						onChange: (next) => {
+							this.settings = next;
+							saveSettings(next);
+							applyTheme(next.theme);
+						},
+					});
+				}}
+				onOpenDaily={() => {
+					this.closeMenu();
+					this.openDaily();
+				}}
+				onRequestNextLevel={() => {
+					this.closeMenu();
+					this.requestNextLevel();
+				}}
+				onOpenRandom={() => {
+					this.closeMenu();
+					openRandomPuzzleModal({
+						initialSize: this.settings.defaultSize,
+						onStart: (size) => this.requestNewRandomPuzzle(size),
+					});
+				}}
+				onOpenHelp={() => {
+					this.closeMenu();
+					openHowToPlayModal();
+				}}
+				onOpenHistory={() => {
+					this.closeMenu();
+					this.dailyInfo = getDailyPuzzleInfo();
+					openHistoryModal({
+						todayKey: this.dailyInfo.dateKey,
+					});
+				}}
+			/>,
+			this.root
+		);
+	}
 
-				<footer class="control-bar">
-					<div class="control-hint" aria-label="Controls">
-						<span class="control-hint-item"><strong>${inputType}</strong> <span class="hint-icons" role="img" aria-label="X">${icons.markX}</span></span>
-						<span aria-hidden="true">·</span>
-						<span class="control-hint-item"><strong>Double ${inputType}</strong> Fill Up</span>
-						<span aria-hidden="true">·</span>
-						<span class="control-hint-item"><strong>${inputType} and Drag</strong> <span class="hint-icons" role="img" aria-label="Multiple X marks">${icons.markX}${icons.markX}${icons.markX}</span></span>
-					</div>
-				</footer>
-
-				<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-			</div>
-		`;
-
-		this.menuBtn = this.root.querySelector("#btn-menu")!;
-		this.menuEl = this.root.querySelector("#app-menu")!;
-		this.menuDailyBtn = this.root.querySelector("#menu-daily")!;
-		this.menuNextLevelBtn = this.root.querySelector("#menu-next-level")!;
-		this.movesEl = this.root.querySelector("#hud-moves")!;
-		this.mistakesEl = this.root.querySelector("#hud-mistakes")!;
-		this.modeTagEl = this.root.querySelector("#hud-mode")!;
-		this.difficultyTagEl = this.root.querySelector("#hud-difficulty")!;
-		this.toastEl = this.root.querySelector("#toast")!;
-
-		this.pwaInstall = new PwaInstallController({
-			installEl: this.root.querySelector("#menu-install")!,
-			dividerEl: this.root.querySelector("#menu-install-divider")!,
-			fallbackBtn: this.root.querySelector("#menu-install-fallback"),
-			onBeforePrompt: () => this.closeMenu(),
-			onFallbackUnavailable: () =>
-				this.showToast("Use your browser's menu to install FillUp"),
-		});
-
-		this.menuBtn.addEventListener("click", (e) => {
-			e.stopPropagation();
-			this.toggleMenu();
-		});
-
+	private setupGlobalMenuListeners(): void {
 		document.addEventListener("click", (e) => {
+			const menuEl = this.menuElRef.current;
+			const menuBtn = this.menuBtnRef.current;
 			if (
-				!this.menuEl.hidden &&
-				!this.menuEl.contains(e.target as Node) &&
-				e.target !== this.menuBtn
+				this.menuOpen &&
+				menuEl &&
+				!menuEl.contains(e.target as Node) &&
+				e.target !== menuBtn
 			) {
 				this.closeMenu();
 			}
 		});
 
 		document.addEventListener("keydown", (e) => {
-			if (e.key === "Escape" && !this.menuEl.hidden) {
+			if (e.key === "Escape" && this.menuOpen) {
 				this.closeMenu();
-				this.menuBtn.focus();
+				this.menuBtnRef.current?.focus();
 			}
-		});
-
-		this.menuDailyBtn.addEventListener("click", () => {
-			this.closeMenu();
-			this.openDaily();
-		});
-
-		this.menuNextLevelBtn.addEventListener("click", () => {
-			this.closeMenu();
-			this.requestNextLevel();
-		});
-
-		this.root.querySelector("#menu-random")?.addEventListener("click", () => {
-			this.closeMenu();
-			openRandomPuzzleModal({
-				initialSize: this.settings.defaultSize,
-				onStart: (size) => this.requestNewRandomPuzzle(size),
-			});
-		});
-
-		this.root.querySelector("#menu-help")?.addEventListener("click", () => {
-			this.closeMenu();
-			openHowToPlayModal();
-		});
-		this.root.querySelector("#menu-history")?.addEventListener("click", () => {
-			this.closeMenu();
-			this.dailyInfo = getDailyPuzzleInfo();
-			openHistoryModal({
-				todayKey: this.dailyInfo.dateKey,
-			});
-		});
-		this.root.querySelector("#btn-settings")?.addEventListener("click", () => {
-			this.closeMenu();
-			openSettingsModal({
-				settings: this.settings,
-				resolvedTheme: getResolvedTheme(this.settings.theme),
-				onChange: (next) => {
-					this.settings = next;
-					saveSettings(next);
-					applyTheme(next.theme);
-				},
-			});
 		});
 	}
 
 	private toggleMenu(): void {
-		if (this.menuEl.hidden) {
-			this.updateDailyMenuState();
-			this.updateNextLevelState();
+		if (!this.menuOpen) {
+			this.refreshDailyStatus();
 			this.pwaInstall.updateMenuState();
-			this.menuEl.hidden = false;
-			this.menuBtn.setAttribute("aria-expanded", "true");
+			this.menuOpen = true;
+			this.renderShell();
 		} else {
 			this.closeMenu();
 		}
 	}
 
 	private closeMenu(): void {
-		this.menuEl.hidden = true;
-		this.menuBtn.setAttribute("aria-expanded", "false");
+		if (!this.menuOpen) {
+			return;
+		}
+		this.menuOpen = false;
+		this.renderShell();
+	}
+
+	private refreshDailyStatus(): void {
+		this.dailyInfo = getDailyPuzzleInfo();
+		const daily = loadDailyRecord(this.dailyInfo.dateKey);
+		this.dailyCompleted = daily?.status === "completed";
 	}
 
 	private bootstrapInitialPuzzle(): void {
@@ -482,7 +456,7 @@ export class FillupApp {
 				);
 			}
 			this.renderer.flashMistake(result.attempt, result.cells);
-			this.updateHud();
+			this.renderShell();
 			this.persistCurrent();
 			return;
 		}
@@ -495,7 +469,7 @@ export class FillupApp {
 			autoMarked,
 			origin
 		);
-		this.updateHud();
+		this.renderShell();
 		this.persistCurrent();
 
 		if (this.session.solved) {
@@ -529,7 +503,8 @@ export class FillupApp {
 				mistakeMarkKeys: [...this.session.mistakeMarkKeys],
 				completedAt,
 			});
-			this.updateDailyMenuState();
+			this.refreshDailyStatus();
+			this.renderShell();
 		} else if (completedMode === "levels") {
 			this.currentLevel = recordLevelCompletionProof({
 				level: this.activeLevelNumber,
@@ -538,7 +513,7 @@ export class FillupApp {
 				mistakes,
 			});
 			clearActiveLevel();
-			this.updateNextLevelState();
+			this.renderShell();
 		}
 
 		const dateKey =
@@ -625,53 +600,8 @@ export class FillupApp {
 			this.mode === "daily",
 			this.mode === "random" ? "new-puzzle" : "next-level"
 		);
-		let modeText = `Level ${this.activeLevelNumber.toLocaleString()}`;
-		if (this.mode === "daily") {
-			modeText = `Daily · ${this.dailyInfo.dateKey}`;
-		} else if (this.mode === "random") {
-			modeText = "Random";
-		}
-		this.modeTagEl.textContent = modeText;
-		this.modeTagEl.classList.toggle("is-daily", this.mode === "daily");
-		this.difficultyTagEl.textContent = getDifficultyLabel(
-			this.session.puzzle.difficulty
-		);
-		this.updateNextLevelState();
-		this.updateDailyMenuState();
-		this.updateHud();
-	}
-
-	private updateNextLevelState(): void {
-		const locked = this.mode === "levels" && !this.session.solved;
-		this.menuNextLevelBtn.disabled = locked;
-		if (locked) {
-			const msg = `Complete Level ${this.activeLevelNumber} to unlock Level ${this.activeLevelNumber + 1}`;
-			this.menuNextLevelBtn.title = msg;
-		} else {
-			this.menuNextLevelBtn.title = "";
-		}
-	}
-
-	private updateDailyMenuState(): void {
-		this.dailyInfo = getDailyPuzzleInfo();
-		const daily = loadDailyRecord(this.dailyInfo.dateKey);
-		const completed = daily?.status === "completed";
-		this.menuBtn.classList.toggle("has-daily-dot", !completed);
-		this.menuDailyBtn.classList.toggle("has-daily-dot", !completed);
-		this.menuDailyBtn.disabled = false;
-		if (completed) {
-			this.menuDailyBtn.innerHTML = `${icons.check}<span>Daily Result</span>`;
-		} else {
-			this.menuDailyBtn.innerHTML = `${icons.calendar}<span>Daily Puzzle</span>`;
-		}
-	}
-
-	private updateHud(): void {
-		const perfectMoves = getPerfectMoves(this.session.puzzle);
-		const isPerfect = this.session.solved && this.session.moves <= perfectMoves;
-		this.movesEl.innerHTML = `<span class="${isPerfect ? "is-perfect" : ""}">${this.session.moves}</span><span class="moves-perfect">/${perfectMoves}</span>`;
-		this.mistakesEl.textContent = String(this.session.mistakes);
-		this.mistakesEl.classList.toggle("has-mistakes", this.session.mistakes > 0);
+		this.refreshDailyStatus();
+		this.renderShell();
 	}
 
 	private syncUrlSeed(seed: string | null): void {
@@ -694,14 +624,15 @@ export class FillupApp {
 	}
 
 	private showToast(message: string): void {
-		this.toastEl.textContent = message;
-		this.toastEl.hidden = false;
+		this.toastMessage = message;
+		this.renderShell();
 		if (this.toastTimer !== null) {
 			window.clearTimeout(this.toastTimer);
 		}
 		this.toastTimer = window.setTimeout(() => {
-			this.toastEl.hidden = true;
+			this.toastMessage = null;
 			this.toastTimer = null;
+			this.renderShell();
 		}, 2200);
 	}
 }

@@ -3,6 +3,10 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
 	base: "./",
+	esbuild: {
+		jsx: "automatic",
+		jsxImportSource: "preact",
+	},
 	plugins: [
 		VitePWA({
 			registerType: "autoUpdate",
