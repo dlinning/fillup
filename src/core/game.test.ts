@@ -4,6 +4,7 @@ import {
 	applyMark,
 	createGameSession,
 	formatContainerCompletionStrip,
+	getPerfectMoves,
 	serializeSession,
 } from "./game";
 import { buildRegions } from "./rules";
@@ -224,5 +225,11 @@ describe("game session", () => {
 		expect(formatContainerCompletionStrip([0, 1, 2], { 1: 1, 2: 3 })).toBe(
 			"🟦🟧🟥"
 		);
+	});
+
+	it("computes perfect moves as the number of regions with water in the solution", () => {
+		const puzzle = makeUniqueTestPuzzle();
+		// Region 0 is empty, region 1 is filled
+		expect(getPerfectMoves(puzzle)).toBe(1);
 	});
 });

@@ -4,6 +4,7 @@ import {
 	applyMark,
 	createGameSession,
 	formatContainerCompletionStrip,
+	getPerfectMoves,
 	serializeSession,
 	type GameSession,
 } from "../core/game";
@@ -510,12 +511,14 @@ export class FillupApp {
 		const existing = loadDailyRecord(this.dailyInfo.dateKey);
 
 		if (existing && existing.status === "completed") {
+			const completedPuzzle = generatePuzzle(existing.seed);
 			openVictoryModal({
 				mode: "daily",
 				dateKey: existing.dateKey,
 				seed: existing.seed,
 				size: this.dailyInfo.size,
 				moves: existing.moves,
+				perfectMoves: getPerfectMoves(completedPuzzle),
 				mistakes: existing.mistakes,
 				onShare: () =>
 					this.copyText(
@@ -685,6 +688,7 @@ export class FillupApp {
 				seed: puzzle.seed,
 				size: puzzle.size,
 				moves,
+				perfectMoves: getPerfectMoves(puzzle),
 				mistakes,
 				onShare:
 					completedMode === "daily"
@@ -799,7 +803,9 @@ export class FillupApp {
 	}
 
 	private updateHud(): void {
-		this.movesEl.textContent = String(this.session.moves);
+		const perfectMoves = getPerfectMoves(this.session.puzzle);
+		const isPerfect = this.session.solved && this.session.moves <= perfectMoves;
+		this.movesEl.innerHTML = `<span class="${isPerfect ? "is-perfect" : ""}">${this.session.moves}</span><span class="moves-perfect">/${perfectMoves}</span>`;
 		this.mistakesEl.textContent = String(this.session.mistakes);
 		this.mistakesEl.classList.toggle("has-mistakes", this.session.mistakes > 0);
 	}

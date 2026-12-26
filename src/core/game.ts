@@ -64,6 +64,12 @@ function updateCompletedRegions(session: GameSession): void {
 	}
 }
 
+export function getPerfectMoves(puzzle: Puzzle): number {
+	return puzzle.regions.filter((region) =>
+		region.cells.some((cell) => puzzle.solution[cell.row]?.[cell.col] === true)
+	).length;
+}
+
 export function formatContainerCompletionStrip(
 	completedRegionOrder: number[],
 	regionMistakes: Record<number, number>

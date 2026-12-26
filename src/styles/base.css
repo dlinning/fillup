@@ -300,6 +300,17 @@ button:disabled {
 	color: var(--mistake-color);
 }
 
+.moves-perfect {
+	font-size: 0.78em;
+	font-weight: 600;
+	color: var(--text-muted);
+	opacity: 0.72;
+}
+
+.is-perfect {
+	color: var(--perfect-color);
+}
+
 .hud-mode {
 	font-size: 0.85rem;
 	font-weight: 700;
@@ -721,6 +732,14 @@ button:disabled {
 	margin: 0;
 	font-size: 0.82rem;
 	color: var(--text-secondary);
+	text-align: center;
+}
+
+.victory-perfect {
+	margin: 0;
+	font-size: 0.92rem;
+	font-weight: 700;
+	color: var(--perfect-color);
 	text-align: center;
 }
 

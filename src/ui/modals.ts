@@ -320,6 +320,7 @@ export interface VictoryModalOptions {
 	seed: string;
 	size: number;
 	moves: number;
+	perfectMoves: number;
 	mistakes: number;
 	onShare?: () => void;
 	onPrimaryAction: () => void;
@@ -354,13 +355,20 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 			? `<button type="button" class="btn" data-action="share">${icons.share}<span>Share Result</span></button>`
 			: "";
 
+	const isPerfect = opts.moves <= opts.perfectMoves;
+	const movesHtml = `<span class="${isPerfect ? "is-perfect" : ""}">${opts.moves}</span><span class="moves-perfect">/${opts.perfectMoves}</span>`;
+	const perfectNote = isPerfect
+		? `<p class="victory-perfect">Perfect Game!</p>`
+		: "";
+
 	body.innerHTML = `
 		<div class="victory-badge">${escapeHtml(badge)}</div>
 		<div class="stats-grid">
 			<div class="stat-box"><div class="stat-value">${opts.size}×${opts.size}</div><div class="stat-label">Size</div></div>
-			<div class="stat-box"><div class="stat-value">${opts.moves}</div><div class="stat-label">Moves</div></div>
+			<div class="stat-box"><div class="stat-value">${movesHtml}</div><div class="stat-label">Moves</div></div>
 			<div class="stat-box"><div class="stat-value">${opts.mistakes}</div><div class="stat-label">Mistakes</div></div>
 		</div>
+		${perfectNote}
 		${subNote}
 		<div class="modal-actions">
 			${shareBtnHtml}
