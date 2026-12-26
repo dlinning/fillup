@@ -1,13 +1,15 @@
 import { getDailyPuzzleInfoForDateKey } from "./daily";
+import { createRng, type Rng } from "./prng";
+import type { GridSize } from "./types";
 
-export const LEVEL_PUZZLE_SIZE = 7;
+const BOSS_LEVEL_SIZES: readonly GridSize[] = [7, 8, 9, 10];
 
 export interface LevelPuzzleInfo {
 	level: number;
 	dateKey: string;
 	startIso: string;
 	seed: string;
-	size: number;
+	size: GridSize;
 }
 
 export function getDateKeyForLevel(level: number): string {
@@ -21,14 +23,35 @@ export function getDateKeyForLevel(level: number): string {
 	return `${y}-${m}-${d}`;
 }
 
+export function getLevelSize(level: number, rng: Rng): GridSize {
+	if (level % 10 === 0) {
+		return BOSS_LEVEL_SIZES[Math.floor(rng() * BOSS_LEVEL_SIZES.length)] ?? 7;
+	}
+	const roll = rng();
+	if (roll < 0.05) {
+		return 8;
+	}
+	const remaining = (roll - 0.05) / 0.95;
+	if (remaining < 1 / 3) {
+		return 5;
+	}
+	if (remaining < 2 / 3) {
+		return 6;
+	}
+	return 7;
+}
+
 export function getLevelPuzzleInfo(level: number): LevelPuzzleInfo {
 	const dateKey = getDateKeyForLevel(level);
 	const daily = getDailyPuzzleInfoForDateKey(dateKey);
+	const code = daily.seed.split("-")[1] ?? daily.seed;
+	const sizeRng = createRng(`level-size:${daily.startIso}`);
+	const size = getLevelSize(level, sizeRng);
 	return {
 		level,
 		dateKey: daily.dateKey,
 		startIso: daily.startIso,
-		seed: daily.seed,
-		size: LEVEL_PUZZLE_SIZE,
+		seed: `${size}-${code}`,
+		size,
 	};
 }
