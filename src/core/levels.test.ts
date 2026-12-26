@@ -40,7 +40,7 @@ describe("level puzzle helpers", () => {
 
 			if (level % 10 === 0) {
 				expect(info.size).toBeGreaterThanOrEqual(7);
-				expect(info.size).toBeLessThanOrEqual(10);
+				expect(info.size).toBeLessThanOrEqual(9);
 				bossSizes.add(info.size);
 			} else {
 				expect(info.size).toBeGreaterThanOrEqual(5);

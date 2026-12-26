@@ -2,7 +2,8 @@ import { getDailyPuzzleInfoForDateKey } from "./daily";
 import { createRng, type Rng } from "./prng";
 import type { GridSize } from "./types";
 
-const BOSS_LEVEL_SIZES: readonly GridSize[] = [7, 8, 9, 10];
+// Size 10 was too small on mobile screens
+const BOSS_LEVEL_SIZES: readonly GridSize[] = [7, 8, 9];
 
 export interface LevelPuzzleInfo {
 	level: number;
