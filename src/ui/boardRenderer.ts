@@ -193,6 +193,7 @@ export class BoardRenderer {
 
 				btn.innerHTML = `
 					<span class="cell-mark" aria-hidden="true">${icons.markX}</span>
+					<span class="cell-mistake-icon" aria-hidden="true">${icons.prohibition}</span>
 					<span class="cell-preview" aria-hidden="true"></span>
 				`;
 
@@ -530,16 +531,20 @@ export class BoardRenderer {
 					}
 				}
 
+				const isMistakeMark =
+					state === CELL_STATE_IDS.marked && mistakeMarks.has(key);
 				btn.classList.toggle("is-water", state === CELL_STATE_IDS.water);
 				btn.classList.toggle("is-marked", state === CELL_STATE_IDS.marked);
-				btn.classList.toggle(
-					"is-mistake-mark",
-					state === CELL_STATE_IDS.marked && mistakeMarks.has(key)
-				);
+				btn.classList.toggle("is-mistake-mark", isMistakeMark);
+				this.mistakeRects
+					.get(key)
+					?.classList.toggle("is-mistake-persisted", isMistakeMark);
 
 				let stateLabel = "empty";
 				if (state === CELL_STATE_IDS.water) {
 					stateLabel = "filled with water";
+				} else if (isMistakeMark) {
+					stateLabel = "mistake, marked empty";
 				} else if (state === CELL_STATE_IDS.marked) {
 					stateLabel = "marked empty";
 				}
