@@ -102,6 +102,23 @@ describe("level proof hash chain", () => {
 		expect(getCurrentLevelFromChain(verified)).toBe(1);
 	});
 
+	it("rejects tampering with perfectMoves inside a chain", () => {
+		let chain = createEmptyLevelChain();
+		chain = appendLevelCompletion(chain, {
+			level: 1,
+			seed: "7-SEED1",
+			moves: 8,
+			perfectMoves: 7,
+			mistakes: 0,
+		});
+		const tampered = {
+			...chain,
+			entries: chain.entries.map((e) => ({ ...e, p: 8 })),
+		};
+		expect(verifyLevelProofChain(chain).entries[0]?.p).toBe(7);
+		expect(verifyLevelProofChain(tampered).entries).toHaveLength(0);
+	});
+
 	it("rejects tampering anywhere inside a windowed chain", () => {
 		const full = buildChain(MAX_PROOF_WINDOW + 5);
 		const tampered = {

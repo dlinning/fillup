@@ -13,6 +13,8 @@ export interface LevelProofEntry {
 	s: string;
 	/** Moves taken */
 	m: number;
+	/** Perfect move target for the completed level */
+	p?: number;
 	/** Mistakes made */
 	k: number;
 	/** Chained digest linking to the previous entry's hash */
@@ -73,11 +75,12 @@ export function computeLevelProofHash(
 	level: number,
 	seed: string,
 	moves: number,
-	mistakes: number
+	mistakes: number,
+	perfectMoves?: number
 ): string {
-	return hash128Hex(
-		`${PROOF_SALT}|${prevHash}|${level}|${seed}|${moves}|${mistakes}`
-	);
+	const base = `${PROOF_SALT}|${prevHash}|${level}|${seed}|${moves}|${mistakes}`;
+	const payload = perfectMoves === undefined ? base : `${base}|${perfectMoves}`;
+	return hash128Hex(payload);
 }
 
 function isValidEntry(
@@ -94,6 +97,7 @@ function isValidEntry(
 		typeof entry.s !== "string" ||
 		entry.s.length === 0 ||
 		!isNonNegativeInt(entry.m) ||
+		(entry.p !== undefined && !isNonNegativeInt(entry.p)) ||
 		!isNonNegativeInt(entry.k) ||
 		!isHexHash(entry.h)
 	) {
@@ -104,7 +108,8 @@ function isValidEntry(
 		entry.l,
 		entry.s,
 		entry.m,
-		entry.k
+		entry.k,
+		entry.p
 	);
 	return entry.h === expectedHash;
 }
@@ -170,6 +175,7 @@ export function verifyLevelProofChain(raw: unknown): LevelProofChain {
 			l: entry.l,
 			s: entry.s,
 			m: entry.m,
+			...(entry.p !== undefined ? { p: entry.p } : {}),
 			k: entry.k,
 			h: entry.h,
 		});
@@ -202,6 +208,7 @@ export function appendLevelCompletion(
 		level: number;
 		seed: string;
 		moves: number;
+		perfectMoves?: number;
 		mistakes: number;
 	}
 ): LevelProofChain {
@@ -217,12 +224,17 @@ export function appendLevelCompletion(
 			: verified.entries[verified.entries.length - 1]!.h;
 	const moves = Math.max(0, Math.floor(completion.moves));
 	const mistakes = Math.max(0, Math.floor(completion.mistakes));
+	const perfectMoves =
+		completion.perfectMoves === undefined
+			? undefined
+			: Math.max(0, Math.floor(completion.perfectMoves));
 	const h = computeLevelProofHash(
 		prevHash,
 		completion.level,
 		completion.seed,
 		moves,
-		mistakes
+		mistakes,
+		perfectMoves
 	);
 
 	return trimToWindow({
@@ -235,6 +247,7 @@ export function appendLevelCompletion(
 				l: completion.level,
 				s: completion.seed,
 				m: moves,
+				...(perfectMoves !== undefined ? { p: perfectMoves } : {}),
 				k: mistakes,
 				h,
 			},

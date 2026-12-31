@@ -198,12 +198,14 @@ describe("localStore", () => {
 				level: 1,
 				seed: "lvl-1",
 				moves: 10,
+				perfectMoves: 10,
 				mistakes: 0,
 			});
 			recordLevelCompletionProof({
 				level: 2,
 				seed: "lvl-2",
 				moves: 12,
+				perfectMoves: 10,
 				mistakes: 2,
 			});
 			// Duplicate level should not double-count
@@ -211,6 +213,7 @@ describe("localStore", () => {
 				level: 2,
 				seed: "lvl-2",
 				moves: 12,
+				perfectMoves: 10,
 				mistakes: 2,
 			});
 
@@ -222,17 +225,51 @@ describe("localStore", () => {
 			});
 		});
 
+		it("does not count zero-mistake games over perfectMoves as perfect", () => {
+			recordLevelCompletionProof({
+				level: 1,
+				seed: "lvl-1",
+				moves: 6,
+				perfectMoves: 5,
+				mistakes: 0,
+			});
+			recordLevelCompletionProof({
+				level: 2,
+				seed: "lvl-2",
+				moves: 5,
+				perfectMoves: 5,
+				mistakes: 0,
+			});
+
+			expect(loadLifetimeLevelStats()).toEqual({
+				gamesPlayed: 2,
+				perfectGames: 1,
+				totalMoves: 11,
+				totalMistakes: 0,
+			});
+
+			storage.removeItem("fillup:v1:levelStats");
+			expect(loadLifetimeLevelStats()).toEqual({
+				gamesPlayed: 2,
+				perfectGames: 1,
+				totalMoves: 11,
+				totalMistakes: 0,
+			});
+		});
+
 		it("recreates stats from the level chain when levelStats is missing or invalid", () => {
 			recordLevelCompletionProof({
 				level: 1,
 				seed: "lvl-1",
 				moves: 8,
+				perfectMoves: 8,
 				mistakes: 0,
 			});
 			recordLevelCompletionProof({
 				level: 2,
 				seed: "lvl-2",
 				moves: 10,
+				perfectMoves: 9,
 				mistakes: 1,
 			});
 
@@ -255,11 +292,13 @@ describe("localStore", () => {
 
 		it("continues accumulating beyond the 50-level proof window", () => {
 			for (let level = 1; level <= 55; level++) {
+				const mistakes = level % 5 === 0 ? 1 : 0;
 				recordLevelCompletionProof({
 					level,
 					seed: `lvl-${level}`,
 					moves: 10,
-					mistakes: level % 5 === 0 ? 1 : 0,
+					perfectMoves: mistakes === 0 ? 10 : 9,
+					mistakes,
 				});
 			}
 

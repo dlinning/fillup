@@ -1,6 +1,7 @@
 import { render, type ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { formatTimeUntilNextDaily } from "../core/daily";
+import { isPerfectGame } from "../core/game";
 import {
 	GRID_SIZES,
 	type DailyRecord,
@@ -455,7 +456,7 @@ export function openVictoryModal(opts: VictoryModalOptions): void {
 
 	const primaryLabel = opts.mode === "random" ? "New Puzzle" : "Next Level";
 	const primaryIcon = opts.mode === "random" ? "shuffle" : "arrowRight";
-	const isPerfect = opts.moves <= opts.perfectMoves;
+	const isPerfect = isPerfectGame(opts.moves, opts.perfectMoves);
 
 	openDialog(title, "modal-victory", (close) => (
 		<>

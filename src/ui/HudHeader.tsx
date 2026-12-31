@@ -1,4 +1,4 @@
-import { getPerfectMoves } from "../core/game";
+import { getPerfectMoves, isPerfectGame } from "../core/game";
 import { AppMenu } from "./AppMenu";
 import { getDifficultyLabel } from "./format";
 import { useGame } from "./GameContext";
@@ -26,7 +26,9 @@ export function HudHeader() {
 	const moves = session?.moves ?? 0;
 	const mistakes = session?.mistakes ?? 0;
 	const perfectMoves = session ? getPerfectMoves(session.puzzle) : 0;
-	const isPerfect = Boolean(session?.solved && moves <= perfectMoves);
+	const isPerfect = Boolean(
+		session?.solved && isPerfectGame(moves, perfectMoves)
+	);
 	const difficultyLabel = session
 		? getDifficultyLabel(session.puzzle.difficulty)
 		: "Easy";

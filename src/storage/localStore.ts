@@ -1,3 +1,4 @@
+import { isPerfectGame } from "../core/game";
 import {
 	appendLevelCompletion,
 	createEmptyLevelChain,
@@ -122,7 +123,9 @@ function computeLevelStatsFromChain(
 	let totalMoves = 0;
 	let totalMistakes = 0;
 	for (const entry of chain.entries) {
-		if (entry.k === 0) {
+		const isPerfect =
+			entry.p !== undefined ? isPerfectGame(entry.m, entry.p) : entry.k === 0;
+		if (isPerfect) {
 			perfectGames++;
 		}
 		totalMoves += entry.m;
@@ -158,6 +161,7 @@ export function recordLevelCompletionProof(completion: {
 	level: number;
 	seed: string;
 	moves: number;
+	perfectMoves: number;
 	mistakes: number;
 }): number {
 	const currentChain = loadLevelProofChain();
@@ -172,10 +176,12 @@ export function recordLevelCompletionProof(completion: {
 			? rawStats
 			: computeLevelStatsFromChain(currentChain);
 		const moves = Math.max(0, Math.floor(completion.moves));
+		const perfectMoves = Math.max(0, Math.floor(completion.perfectMoves));
 		const mistakes = Math.max(0, Math.floor(completion.mistakes));
 		writeJson<LifetimeLevelStats>(STORAGE_KEYS.levelStats, {
 			gamesPlayed: baseStats.gamesPlayed + 1,
-			perfectGames: baseStats.perfectGames + (mistakes === 0 ? 1 : 0),
+			perfectGames:
+				baseStats.perfectGames + (isPerfectGame(moves, perfectMoves) ? 1 : 0),
 			totalMoves: baseStats.totalMoves + moves,
 			totalMistakes: baseStats.totalMistakes + mistakes,
 		});

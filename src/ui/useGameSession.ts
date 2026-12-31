@@ -396,6 +396,7 @@ export function useGameSession({
 					level: activeLevelRef.current,
 					seed: puzzle.seed,
 					moves,
+					perfectMoves: getPerfectMoves(puzzle),
 					mistakes,
 				});
 				currentLevelRef.current = nextLevel;

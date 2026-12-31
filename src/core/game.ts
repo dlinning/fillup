@@ -70,6 +70,10 @@ export function getPerfectMoves(puzzle: Puzzle): number {
 	).length;
 }
 
+export function isPerfectGame(moves: number, perfectMoves: number): boolean {
+	return moves <= perfectMoves;
+}
+
 export function formatContainerCompletionStrip(
 	completedRegionOrder: number[],
 	regionMistakes: Record<number, number>
