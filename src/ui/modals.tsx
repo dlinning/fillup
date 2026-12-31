@@ -190,16 +190,17 @@ function DailyHistoryRow({ record }: { record: DailyRecord }) {
 	return (
 		<div class="history-row">
 			<div>
-				<div class="history-primary">{record.dateKey}</div>
-				<div class="history-sub">{record.seed}</div>
+				<div class="history-primary" title={record.seed}>
+					{record.dateKey}
+				</div>
 			</div>
 			<div class="history-metrics">
 				<span>{record.moves} moves</span>
-				<span
-					class={record.mistakes === 0 ? "metric-perfect" : "metric-mistake"}
-				>
-					{record.mistakes} {mistakeLabel}
-				</span>
+				{record.mistakes > 0 && (
+					<span class="metric-mistake">
+						{record.mistakes} {mistakeLabel}
+					</span>
+				)}
 			</div>
 		</div>
 	);
