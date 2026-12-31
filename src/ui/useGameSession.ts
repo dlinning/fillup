@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { useCallback, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { getDailyPuzzleInfo, type DailyPuzzleInfo } from "../core/daily";
 import {
 	applyFill,
@@ -136,6 +136,7 @@ export function useGameSession({
 	const activeLevelRef = useRef(activeLevelNumber);
 	const dailyInfoRef = useRef(dailyInfo);
 	const sessionRef = useRef<GameSession | null>(session);
+	const victoryTimerRef = useRef<number | null>(null);
 
 	settingsRef.current = settings;
 	modeRef.current = mode;
@@ -143,6 +144,15 @@ export function useGameSession({
 	activeLevelRef.current = activeLevelNumber;
 	dailyInfoRef.current = dailyInfo;
 	sessionRef.current = session;
+
+	const cancelPendingVictoryModal = useCallback(() => {
+		if (victoryTimerRef.current !== null) {
+			window.clearTimeout(victoryTimerRef.current);
+			victoryTimerRef.current = null;
+		}
+	}, []);
+
+	useEffect(() => cancelPendingVictoryModal, [cancelPendingVictoryModal]);
 
 	const refreshDailyStatus = useCallback(() => {
 		const info = getDailyPuzzleInfo();
@@ -179,6 +189,7 @@ export function useGameSession({
 			nextActiveLevel: number,
 			nextDailyInfo: DailyPuzzleInfo
 		) => {
+			cancelPendingVictoryModal();
 			modeRef.current = nextMode;
 			sessionRef.current = nextSession;
 			activeLevelRef.current = nextActiveLevel;
@@ -190,7 +201,7 @@ export function useGameSession({
 				loadDailyRecord(nextDailyInfo.dateKey)?.status === "completed"
 			);
 		},
-		[syncRenderer]
+		[cancelPendingVictoryModal, syncRenderer]
 	);
 
 	const openLevel = useCallback(
@@ -406,7 +417,9 @@ export function useGameSession({
 
 			const dateKey = completedMode === "daily" ? info.dateKey : undefined;
 
-			window.setTimeout(() => {
+			cancelPendingVictoryModal();
+			victoryTimerRef.current = window.setTimeout(() => {
+				victoryTimerRef.current = null;
 				openVictoryModal({
 					mode: completedMode,
 					level: completedLevel,
@@ -440,7 +453,7 @@ export function useGameSession({
 				});
 			}, 260);
 		},
-		[copyText, openLevel, startRandomPuzzle]
+		[cancelPendingVictoryModal, copyText, openLevel, startRandomPuzzle]
 	);
 
 	const handleCellAction = useCallback(
