@@ -9,7 +9,11 @@ import {
 	type PlayMode,
 	type ThemePreference,
 } from "../core/types";
-import { computeDailyStreak, listDailyScores } from "../storage/localStore";
+import {
+	computeDailyStreak,
+	listDailyScores,
+	loadLifetimeLevelStats,
+} from "../storage/localStore";
 import { Icon } from "./Icon";
 
 function openDialog(
@@ -203,9 +207,35 @@ function DailyHistoryRow({ record }: { record: DailyRecord }) {
 export function openHistoryModal(opts: HistoryModalOptions): void {
 	const dailyScores = listDailyScores();
 	const streak = computeDailyStreak(opts.todayKey);
+	const levelStats = loadLifetimeLevelStats();
 
-	openDialog("Daily History", "modal-history", () => (
+	let accuracyPct = "-";
+	if (levelStats.totalMoves > 0) {
+		let accuracyNum =
+			(Math.max(0, levelStats.totalMoves - levelStats.totalMistakes) /
+				levelStats.totalMoves) *
+			100;
+		accuracyPct = `${accuracyNum.toFixed(1)}%`;
+	}
+
+	let perfectPct = "-";
+	if (levelStats.gamesPlayed > 0) {
+		perfectPct = `${Math.round((levelStats.perfectGames / levelStats.gamesPlayed) * 100)}%`;
+	}
+
+	openDialog("Play Stats", "modal-history", () => (
 		<>
+			<div class="stats-grid">
+				<div class="stat-box">
+					<div class="stat-value">{accuracyPct}</div>
+					<div class="stat-label">Accuracy</div>
+				</div>
+				<div class="stat-box">
+					<div class="stat-value">{perfectPct}</div>
+					<div class="stat-label">Perfect Games</div>
+				</div>
+			</div>
+
 			<div class="stats-grid">
 				<div class="stat-box">
 					<div class="stat-value">{dailyScores.length}</div>
@@ -216,6 +246,7 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 					<div class="stat-label">Day Streak</div>
 				</div>
 			</div>
+
 			<div class="history-list">
 				{dailyScores.length === 0 ? (
 					<p class="empty-note">

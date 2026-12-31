@@ -6,8 +6,10 @@ import {
 	listDailyScores,
 	loadActiveLevel,
 	loadLastMode,
+	loadLifetimeLevelStats,
 	loadSettings,
 	markHowToPlaySeen,
+	recordLevelCompletionProof,
 	saveActiveLevel,
 	saveDailyRecord,
 	saveLastMode,
@@ -178,6 +180,95 @@ describe("localStore", () => {
 				updatedAt: "2026-12-26T00:00:00.000Z",
 			});
 			expect(loadActiveLevel()?.level).toBe(3);
+		});
+	});
+
+	describe("lifetime level stats", () => {
+		it("returns zeros when both stats and level chain are empty", () => {
+			expect(loadLifetimeLevelStats()).toEqual({
+				gamesPlayed: 0,
+				perfectGames: 0,
+				totalMoves: 0,
+				totalMistakes: 0,
+			});
+		});
+
+		it("accumulates stats across completions and ignores duplicate levels", () => {
+			recordLevelCompletionProof({
+				level: 1,
+				seed: "lvl-1",
+				moves: 10,
+				mistakes: 0,
+			});
+			recordLevelCompletionProof({
+				level: 2,
+				seed: "lvl-2",
+				moves: 12,
+				mistakes: 2,
+			});
+			// Duplicate level should not double-count
+			recordLevelCompletionProof({
+				level: 2,
+				seed: "lvl-2",
+				moves: 12,
+				mistakes: 2,
+			});
+
+			expect(loadLifetimeLevelStats()).toEqual({
+				gamesPlayed: 2,
+				perfectGames: 1,
+				totalMoves: 22,
+				totalMistakes: 2,
+			});
+		});
+
+		it("recreates stats from the level chain when levelStats is missing or invalid", () => {
+			recordLevelCompletionProof({
+				level: 1,
+				seed: "lvl-1",
+				moves: 8,
+				mistakes: 0,
+			});
+			recordLevelCompletionProof({
+				level: 2,
+				seed: "lvl-2",
+				moves: 10,
+				mistakes: 1,
+			});
+
+			storage.removeItem("fillup:v1:levelStats");
+			expect(loadLifetimeLevelStats()).toEqual({
+				gamesPlayed: 2,
+				perfectGames: 1,
+				totalMoves: 18,
+				totalMistakes: 1,
+			});
+
+			storage.setItem("fillup:v1:levelStats", JSON.stringify({ bad: true }));
+			expect(loadLifetimeLevelStats()).toEqual({
+				gamesPlayed: 2,
+				perfectGames: 1,
+				totalMoves: 18,
+				totalMistakes: 1,
+			});
+		});
+
+		it("continues accumulating beyond the 50-level proof window", () => {
+			for (let level = 1; level <= 55; level++) {
+				recordLevelCompletionProof({
+					level,
+					seed: `lvl-${level}`,
+					moves: 10,
+					mistakes: level % 5 === 0 ? 1 : 0,
+				});
+			}
+
+			expect(loadLifetimeLevelStats()).toEqual({
+				gamesPlayed: 55,
+				perfectGames: 44,
+				totalMoves: 550,
+				totalMistakes: 11,
+			});
 		});
 	});
 });

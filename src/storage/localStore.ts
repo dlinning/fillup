@@ -19,11 +19,19 @@ const STORAGE_KEYS = {
 	active: "fillup:v1:active",
 	activeLevel: "fillup:v1:activeLevel",
 	levelChain: "fillup:v1:levelChain",
+	levelStats: "fillup:v1:levelStats",
 	daily: "fillup:v1:daily",
 	settings: "fillup:v1:settings",
 	lastMode: "fillup:v1:lastMode",
 	seenHowToPlay: "fillup:v1:seenHowToPlay",
 } as const;
+
+export interface LifetimeLevelStats {
+	gamesPlayed: number;
+	perfectGames: number;
+	totalMoves: number;
+	totalMistakes: number;
+}
 
 export function hasSeenHowToPlay(): boolean {
 	try {
@@ -75,6 +83,54 @@ export function loadCurrentLevel(): number {
 	return getCurrentLevelFromChain(loadLevelProofChain());
 }
 
+function isNonNegativeInt(value: unknown): value is number {
+	return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isValidLifetimeLevelStats(
+	value: unknown
+): value is LifetimeLevelStats {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return false;
+	}
+	const stats = value as Partial<LifetimeLevelStats>;
+	return (
+		isNonNegativeInt(stats.gamesPlayed) &&
+		isNonNegativeInt(stats.perfectGames) &&
+		isNonNegativeInt(stats.totalMoves) &&
+		isNonNegativeInt(stats.totalMistakes)
+	);
+}
+
+function computeLevelStatsFromChain(
+	chain: LevelProofChain
+): LifetimeLevelStats {
+	let perfectGames = 0;
+	let totalMoves = 0;
+	let totalMistakes = 0;
+	for (const entry of chain.entries) {
+		if (entry.k === 0) {
+			perfectGames++;
+		}
+		totalMoves += entry.m;
+		totalMistakes += entry.k;
+	}
+	return {
+		gamesPlayed: chain.entries.length,
+		perfectGames,
+		totalMoves,
+		totalMistakes,
+	};
+}
+
+export function loadLifetimeLevelStats(): LifetimeLevelStats {
+	const raw = readJson<unknown>(STORAGE_KEYS.levelStats, null);
+	if (isValidLifetimeLevelStats(raw)) {
+		return raw;
+	}
+	return computeLevelStatsFromChain(loadLevelProofChain());
+}
+
 export function recordLevelCompletionProof(completion: {
 	level: number;
 	seed: string;
@@ -82,9 +138,27 @@ export function recordLevelCompletionProof(completion: {
 	mistakes: number;
 }): number {
 	const currentChain = loadLevelProofChain();
+	const prevLevel = getCurrentLevelFromChain(currentChain);
 	const nextChain = appendLevelCompletion(currentChain, completion);
+	const nextLevel = getCurrentLevelFromChain(nextChain);
 	writeJson(STORAGE_KEYS.levelChain, nextChain);
-	return getCurrentLevelFromChain(nextChain);
+
+	if (nextLevel > prevLevel) {
+		const rawStats = readJson<unknown>(STORAGE_KEYS.levelStats, null);
+		const baseStats = isValidLifetimeLevelStats(rawStats)
+			? rawStats
+			: computeLevelStatsFromChain(currentChain);
+		const moves = Math.max(0, Math.floor(completion.moves));
+		const mistakes = Math.max(0, Math.floor(completion.mistakes));
+		writeJson<LifetimeLevelStats>(STORAGE_KEYS.levelStats, {
+			gamesPlayed: baseStats.gamesPlayed + 1,
+			perfectGames: baseStats.perfectGames + (mistakes === 0 ? 1 : 0),
+			totalMoves: baseStats.totalMoves + moves,
+			totalMistakes: baseStats.totalMistakes + mistakes,
+		});
+	}
+
+	return nextLevel;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
