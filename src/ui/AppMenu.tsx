@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useGame } from "./GameContext";
 import { Icon } from "./Icon";
-import { openHowToPlayModal } from "./howToPlay";
-import { openHistoryModal, openRandomPuzzleModal } from "./modals";
+import {
+	openHistoryModal,
+	openHowToPlayModal,
+	openRandomPuzzleModal,
+} from "./modals";
 import { usePwaInstall } from "./usePwaInstall";
 
 export function AppMenu() {

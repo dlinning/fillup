@@ -1,4 +1,4 @@
-import { Icon } from "../Icon";
+import { Icon } from "../../Icon";
 
 export function ClueRingExampleIcon() {
 	const r = 16;
@@ -140,23 +140,23 @@ export function MistakeIcon() {
 }
 
 export function FlatWaterIcon() {
+	const archPath =
+		"M16 6 H48 A8 8 0 0 1 56 14 V52 A6 6 0 0 1 50 58 H44 A6 6 0 0 1 38 52 V30 H26 V52 A6 6 0 0 1 20 58 H14 A6 6 0 0 1 8 52 V14 A8 8 0 0 1 16 6 Z";
+
 	return (
 		<svg viewBox="0 0 64 64" width="44" height="44">
 			<defs>
-				<clipPath id="help-u-clip">
-					<path d="M8 12 A6 6 0 0 1 14 6 H20 A6 6 0 0 1 26 12 V32 H38 V12 A6 6 0 0 1 44 6 H50 A6 6 0 0 1 56 12 V50 A8 8 0 0 1 48 58 H16 A8 8 0 0 1 8 50 Z" />
+				<clipPath id="help-arch-clip">
+					<path d={archPath} />
 				</clipPath>
 			</defs>
-			<path
-				d="M8 12 A6 6 0 0 1 14 6 H20 A6 6 0 0 1 26 12 V32 H38 V12 A6 6 0 0 1 44 6 H50 A6 6 0 0 1 56 12 V50 A8 8 0 0 1 48 58 H16 A8 8 0 0 1 8 50 Z"
-				fill="var(--container-cell-bg)"
-			/>
-			<g clip-path="url(#help-u-clip)">
-				<rect x="0" y="24" width="64" height="36" fill="var(--water-fill)" />
-				<rect x="0" y="24" width="64" height="3" fill="var(--water-surface)" />
+			<path d={archPath} fill="var(--container-cell-bg)" />
+			<g clip-path="url(#help-arch-clip)">
+				<rect x="0" y="30" width="64" height="30" fill="var(--water-fill)" />
+				<rect x="0" y="30" width="64" height="3" fill="var(--water-surface)" />
 			</g>
 			<path
-				d="M8 12 A6 6 0 0 1 14 6 H20 A6 6 0 0 1 26 12 V32 H38 V12 A6 6 0 0 1 44 6 H50 A6 6 0 0 1 56 12 V50 A8 8 0 0 1 48 58 H16 A8 8 0 0 1 8 50 Z"
+				d={archPath}
 				fill="none"
 				stroke="var(--container-wall)"
 				stroke-width="3"

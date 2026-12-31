@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { openDialog } from "../modals";
+import { openDialog } from "../openDialog";
 import { BasicsStep } from "./BasicsStep";
 import { RulesAndHintsStep } from "./RulesAndHintsStep";
 
