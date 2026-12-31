@@ -195,7 +195,7 @@ function DailyHistoryRow({ record }: { record: DailyRecord }) {
 				</div>
 			</div>
 			<div class="history-metrics">
-				<span>{record.moves} moves</span>
+				<span>{record.moves} moves,</span>
 				{record.mistakes > 0 && (
 					<span class="metric-mistake">
 						{record.mistakes} {mistakeLabel}
@@ -231,6 +231,15 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 				<div class="stat-box">
 					<div class="stat-value">{accuracyPct}</div>
 					<div class="stat-label">Accuracy</div>
+					<span class="stat-sublabel">
+						<span class="metric-perfect">
+							{levelStats.totalMoves ?? 0} moves
+						</span>
+						,{" "}
+						<span class="metric-mistake">
+							{levelStats.totalMistakes ?? 0} mistakes
+						</span>
+					</span>
 				</div>
 				<div class="stat-box">
 					<div class="stat-value">{perfectPct}</div>
@@ -241,7 +250,7 @@ export function openHistoryModal(opts: HistoryModalOptions): void {
 			<div class="stats-grid">
 				<div class="stat-box">
 					<div class="stat-value">{dailyScores.length}</div>
-					<div class="stat-label">Completed</div>
+					<div class="stat-label">Daily Solves</div>
 				</div>
 				<div class="stat-box">
 					<div class="stat-value">{streak}</div>
