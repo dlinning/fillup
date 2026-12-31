@@ -17,7 +17,7 @@ import {
 } from "../storage/localStore";
 import { Icon } from "./Icon";
 
-function openDialog(
+export function openDialog(
 	title: string,
 	className: string,
 	renderContent: (close: () => void) => ComponentChildren
@@ -56,129 +56,6 @@ function openDialog(
 
 	document.body.appendChild(dialog);
 	dialog.showModal();
-}
-
-function HowToPlayBody() {
-	return (
-		<div class="help-rules">
-			<div class="help-item">
-				<div class="help-visual" aria-hidden="true">
-					<svg viewBox="0 0 64 64" width="44" height="44">
-						<rect
-							x="8"
-							y="10"
-							width="48"
-							height="44"
-							rx="10"
-							fill="#f1faee"
-							stroke="#1d3557"
-							stroke-width="3"
-						/>
-						<path
-							d="M10 34 H54 V44 A8 8 0 0 1 46 52 H18 A8 8 0 0 1 10 44 Z"
-							fill="#457b9d"
-						/>
-						<line
-							x1="10"
-							y1="32"
-							x2="54"
-							y2="32"
-							stroke="#1d3557"
-							stroke-width="2"
-							stroke-dasharray="4 4"
-							opacity="0.35"
-						/>
-						<text
-							x="32"
-							y="25"
-							text-anchor="middle"
-							font-size="12"
-							font-weight="700"
-							fill="#1d3557"
-						>
-							2
-						</text>
-					</svg>
-				</div>
-				<div>
-					<strong>Match the numbers</strong>
-					<p>
-						Each row and column number tells how many cells in that line must be
-						filled with water.
-					</p>
-				</div>
-			</div>
-			<div class="help-item">
-				<div class="help-visual" aria-hidden="true">
-					<svg viewBox="0 0 64 64" width="44" height="44">
-						<path
-							d="M10 14 Q10 10 14 10 H24 Q28 10 28 14 V34 H36 V14 Q36 10 40 10 H50 Q54 10 54 14 V50 Q54 54 50 54 H14 Q10 54 10 50 Z"
-							fill="#f1faee"
-							stroke="#1d3557"
-							stroke-width="3"
-						/>
-						<path
-							d="M12 36 H52 V50 Q52 52 50 52 H14 Q12 52 12 50 Z"
-							fill="#457b9d"
-						/>
-					</svg>
-				</div>
-				<div>
-					<strong>Water settles flat</strong>
-					<p>
-						Filling a cell pours water into every cell of that container at the
-						same row and below — even across connected arms.
-					</p>
-				</div>
-			</div>
-			<div class="help-item">
-				<div class="help-visual" aria-hidden="true">
-					<svg viewBox="0 0 64 64" width="44" height="44">
-						<rect
-							x="10"
-							y="10"
-							width="44"
-							height="44"
-							rx="10"
-							fill="#f1faee"
-							stroke="#1d3557"
-							stroke-width="3"
-						/>
-						<line
-							x1="22"
-							y1="22"
-							x2="42"
-							y2="42"
-							stroke="#457b9d"
-							stroke-width="4"
-							stroke-linecap="round"
-						/>
-						<line
-							x1="42"
-							y1="22"
-							x2="22"
-							y2="42"
-							stroke="#457b9d"
-							stroke-width="4"
-							stroke-linecap="round"
-						/>
-					</svg>
-				</div>
-				<div>
-					<strong>Mark X &amp; Fill</strong>
-					<p>
-						Click or tap once to mark <strong>X</strong>, drag to mark multiple
-						cells with <strong>X</strong>, and double-click or double-tap to
-						pour water.
-					</p>
-				</div>
-			</div>
-		</div>
-	);
-}
-
-export function openHowToPlayModal(): void {
-	openDialog("How to Play", "modal-help", () => <HowToPlayBody />);
 }
 
 export interface HistoryModalOptions {

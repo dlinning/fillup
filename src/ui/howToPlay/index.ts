@@ -1,0 +1,1 @@
+export { openHowToPlayModal } from "./HowToPlayModal";

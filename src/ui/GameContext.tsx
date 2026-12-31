@@ -2,7 +2,7 @@ import { createContext, type ComponentChildren, type RefObject } from "preact";
 import { useCallback, useContext, useEffect, useRef } from "preact/hooks";
 import { hasSeenHowToPlay, markHowToPlaySeen } from "../storage/localStore";
 import { BoardRenderer } from "./boardRenderer";
-import { openHowToPlayModal } from "./modals";
+import { openHowToPlayModal } from "./howToPlay";
 import { applyTheme } from "./theme";
 import { useGameSession } from "./useGameSession";
 import { useToast } from "./useToast";

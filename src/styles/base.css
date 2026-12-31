@@ -604,6 +604,31 @@ button:disabled {
 	color: var(--text-secondary);
 }
 
+.help-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.help-steps {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.help-step-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--border-color);
+	transition: background var(--dur-fast);
+}
+
+.help-step-dot.is-active {
+	background: var(--accent);
+}
+
 /* History & Victory */
 .tabs {
 	display: grid;
